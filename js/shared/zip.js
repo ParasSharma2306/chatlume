@@ -2,18 +2,17 @@
  * ============================================================================
  * zip.js loader
  * ============================================================================
- * Loads the ZIP library on demand, so neither viewer's boot depends on the CDN
- * (a static import that failed left the splash screen up forever). The version
- * is pinned: the service worker caches this exact URL for offline use.
+ * Loads the ZIP library on demand: it is the largest script in the app and a
+ * plain .txt chat never needs it. The library is bundled in js/vendor/ and
+ * precached by the service worker, so it comes from the same origin as the
+ * page and works offline.
  * ============================================================================
  */
-export const ZIP_JS_URL = "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/+esm";
-
 let zipPromise = null;
 
 export function loadZip() {
     if (!zipPromise) {
-        zipPromise = import(ZIP_JS_URL)
+        zipPromise = import("../vendor/zip.js?v=1.11.0")
             .then((api) => {
                 api.configure({ useDecompressionStream: typeof DecompressionStream !== "undefined" });
                 return api;

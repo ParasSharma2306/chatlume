@@ -14,12 +14,13 @@
  *   mediaLookup  Map<key, media>
  *   mediaUrls    Set<string>        every live blob URL, for bulk revocation
  *   activeMediaId                   media open in the full-screen viewer
+ *   playingVoiceId                  voice note loaded in the player
  *   pinnedMediaIds Set<string>      media shown outside the chat (the gallery's
  *                                   thumbnails, its playing voice note)
  *   renderRange / filteredMessages  the virtual window (see virtual-list.js)
  * ============================================================================
  */
-import { loadZip } from "./zip.js?v=1.10.1";
+import { loadZip } from "./zip.js?v=1.11.0";
 
 /** Decodes the entry (once) and returns its blob URL. */
 export async function ensureMediaUrl(state, media) {
@@ -39,6 +40,9 @@ export async function ensureMediaUrl(state, media) {
     media.loadingPromise = loadZip()
         .then(({ BlobWriter }) => media.entry.getData(new BlobWriter(media.mime || "application/octet-stream")))
         .then((blob) => {
+            // The chat was closed while this decoded: a URL made now would
+            // belong to a chat that is gone and never be revoked.
+            if (state.mediaStore.get(media.id) !== media) throw new Error("The chat was closed");
             media.size = media.size || blob.size;
             const objectUrl = URL.createObjectURL(blob);
             media.url = objectUrl;
@@ -71,12 +75,17 @@ export function isMediaInRenderRange(state, mediaId) {
     return false;
 }
 
-/** Whether something outside the message list (the gallery) is showing this media. */
-const isPinned = (state, mediaId) => Boolean(state.pinnedMediaIds?.has(mediaId));
+/** Whether the gallery is showing this media, or its voice note is playing. */
+const isPinned = (state, mediaId) => Boolean(state.pinnedMediaIds?.has(mediaId)) || (Boolean(mediaId) && state.playingVoiceId === mediaId);
 
-/** Revokes a blob URL unless it is on screen, open in the media viewer or pinned. */
+/**
+ * Revokes a blob URL unless it is on screen, open in the media viewer or
+ * pinned. A voice note whose waveform is known is only lines on screen: it
+ * needs its audio again when it is played, and is pinned while it is.
+ */
 export function releaseMediaUrlIfUnused(state, media) {
-    if (!media || media.id === state.activeMediaId || isPinned(state, media.id) || isMediaInRenderRange(state, media.id)) return;
+    if (!media || media.id === state.activeMediaId || isPinned(state, media.id)) return;
+    if (!media.voice && isMediaInRenderRange(state, media.id)) return;
     releaseMediaUrl(state, media);
 }
 
@@ -98,6 +107,17 @@ export function releaseOffscreenMediaUrls(state) {
             releaseMediaUrl(state, media);
         }
     });
+}
+
+/**
+ * Drops every blob URL but keeps the media records: switching conversation
+ * inside one archive doesn't change what is in it.
+ */
+export function releaseAllMediaUrls(state) {
+    state.pinnedMediaIds?.clear();
+    state.mediaStore.forEach((media) => releaseMediaUrl(state, media));
+    state.mediaUrls.forEach((url) => URL.revokeObjectURL(url));
+    state.mediaUrls.clear();
 }
 
 /** Drops every blob URL and forgets the media records. Closes nothing else. */

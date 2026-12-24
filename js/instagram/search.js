@@ -6,11 +6,14 @@
  * captions — the same surface the WhatsApp viewer searches.
  * ============================================================================
  */
-import { $, isTypingTarget } from "../shared/dom.js?v=1.10.1";
-import { IG_MAX_RENDERED, IG_SEARCH_DEBOUNCE_MS, igState } from "./state.js?v=1.10.1";
-import { renderChatList } from "./render.js?v=1.10.1";
-import { findMessageSearchResults, nextSearchIndex } from "./search-model.js?v=1.10.1";
-import { display } from "./anonymize.js?v=1.10.1";
+import { $, isTypingTarget } from "../shared/dom.js?v=1.11.0";
+import { formatDateLabel } from "./format.js?v=1.11.0";
+import { createResultsList } from "../shared/search-results.js?v=1.11.0";
+import { foldText } from "../shared/text.js?v=1.11.0";
+import { IG_MAX_RENDERED, IG_SEARCH_DEBOUNCE_MS, igState } from "./state.js?v=1.11.0";
+import { renderChatList } from "./render.js?v=1.11.0";
+import { findMessageSearchResults, nextSearchIndex } from "./search-model.js?v=1.11.0";
+import { display } from "./anonymize.js?v=1.11.0";
 
 export const isSearchOpen = () => Boolean($("ig-search-toolbar")?.classList.contains("active"));
 
@@ -49,7 +52,7 @@ export function handleSearchInput(event) {
 export function runSearch(query) {
     clearTimeout(igState.searchTimer);
     igState.searchTimer = null;
-    const normalized = String(query || "").trim().toLowerCase();
+    const normalized = foldText(String(query || "").trim());
     igState.searchQuery = normalized;
     if (!normalized) {
         igState.searchResults = [];
@@ -93,7 +96,28 @@ export function navSearch(direction) {
     jumpToMessage(igState.searchResults[igState.searchPointer]);
 }
 
+export const resultsList = createResultsList({
+    panelId: "ig-search-results",
+    toggleId: "ig-search-list-toggle",
+    read: () => ({ ids: igState.searchResults, pointer: igState.searchPointer, query: $("ig-live-search")?.value || "" }),
+    describe(ids) {
+        const wanted = new Set(ids);
+        const found = new Map(igState.filteredMessages.filter((item) => wanted.has(item.id)).map((item) => [item.id, {
+            sender: display.name(item.sender),
+            when: formatDateLabel(item.ts, igState.settings),
+            text: display.text(item.text || item.shareText || item.shareLink || "") || item.mediaItems.map((media) => display.fileName(media.name)).join(", ")
+        }]));
+        return ids.map((id) => found.get(id));
+    },
+    onPick(index) {
+        igState.searchPointer = index;
+        updateSearchCounter();
+        jumpToMessage(igState.searchResults[index]);
+    }
+});
+
 export function updateSearchCounter(fallback = "") {
+    resultsList.sync();
     const el = $("ig-search-counter");
     if (!el) return;
     el.innerText = fallback || (igState.searchResults.length ? `${igState.searchPointer + 1}/${igState.searchResults.length}` : "");

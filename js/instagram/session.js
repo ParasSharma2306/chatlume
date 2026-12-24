@@ -7,28 +7,29 @@
  * second pick mid-way can't interleave with the first.
  * ============================================================================
  */
-import { exportChatAsHTML } from "../export.js?v=1.10.1";
-import { resetDropTarget } from "./file-picker.js?v=1.10.1";
-import { showSponsorPrompt } from "../support.js?v=1.10.1";
-import { $, q, replayClass, escapeAttribute, escapeHtml } from "../shared/dom.js?v=1.10.1";
-import { exceedsCompatLimit, fileTooLargeMessage } from "../shared/compat.js?v=1.10.1";
-import { clearMediaStore } from "../shared/media-urls.js?v=1.10.1";
-import { inferOwner, renderIdentitySelect } from "../shared/identity.js?v=1.10.1";
-import { loadZip } from "../shared/zip.js?v=1.10.1";
-import { fixMojibake } from "./mojibake.js?v=1.10.1";
-import { tailRange } from "../shared/virtual-list.js?v=1.10.1";
-import { IG_MAX_RENDERED, igState } from "./state.js?v=1.10.1";
-import { cleanupZip, lazyMedia } from "./media.js?v=1.10.1";
-import { gallery } from "./gallery.js?v=1.10.1";
-import { closeReactionPopover } from "./reactions.js?v=1.10.1";
-import { buildMediaStore, findThreads, folderLabel, initialsFor, parseMessageFile, parseMessages, sortMessageFiles, sortMessagesChronologically } from "./parser.js?v=1.10.1";
-import { collectExportMessages, renderChatList, scrollToBottom, syncScrollLatest } from "./render.js?v=1.10.1";
-import { isSearchOpen, toggleSearch } from "./search.js?v=1.10.1";
-import { showThreadSelector, syncBackButtons } from "./threads.js?v=1.10.1";
-import { persistInstagramImport, markInstagramImportOpened } from "./persistence.js?v=1.10.1";
-import { countBySender, filterMessagesBySender, getInstagramSenderSummary, getInstagramSenders } from "./filter.js?v=1.10.1";
-import { initialThreadSelection } from "./threads-model.js?v=1.10.1";
-import { display, shownTitle, syncAnonymizeControls } from "./anonymize.js?v=1.10.1";
+import { exportChatAsHTML } from "../export.js?v=1.11.0";
+import { exportChatAsMarkdown } from "../export-markdown.js?v=1.11.0";
+import { resetDropTarget } from "./file-picker.js?v=1.11.0";
+import { showSponsorPrompt } from "../support.js?v=1.11.0";
+import { $, q, replayClass, escapeAttribute, escapeHtml } from "../shared/dom.js?v=1.11.0";
+import { exceedsCompatLimit, fileTooLargeMessage } from "../shared/compat.js?v=1.11.0";
+import { releaseAllMediaUrls } from "../shared/media-urls.js?v=1.11.0";
+import { inferOwner, renderIdentitySelect } from "../shared/identity.js?v=1.11.0";
+import { loadZip } from "../shared/zip.js?v=1.11.0";
+import { fixMojibake } from "./mojibake.js?v=1.11.0";
+import { tailRange } from "../shared/virtual-list.js?v=1.11.0";
+import { IG_MAX_RENDERED, igState } from "./state.js?v=1.11.0";
+import { cleanupZip, lazyMedia, voice } from "./media.js?v=1.11.0";
+import { gallery } from "./gallery.js?v=1.11.0";
+import { closeReactionPopover } from "./reactions.js?v=1.11.0";
+import { buildMediaStore, findThreads, folderLabel, initialsFor, parseMessageFile, parseMessages, sortMessageFiles, sortMessagesChronologically } from "./parser.js?v=1.11.0";
+import { collectExportMessages, renderChatList, scrollToBottom, syncScrollLatest } from "./render.js?v=1.11.0";
+import { isSearchOpen, toggleSearch } from "./search.js?v=1.11.0";
+import { showThreadSelector, syncBackButtons } from "./threads.js?v=1.11.0";
+import { persistInstagramImport, markInstagramImportOpened } from "./persistence.js?v=1.11.0";
+import { countBySender, filterMessagesBySender, getInstagramSenderSummary, getInstagramSenders } from "./filter.js?v=1.11.0";
+import { initialThreadSelection } from "./threads-model.js?v=1.11.0";
+import { display, shownTitle, syncAnonymizeControls } from "./anonymize.js?v=1.11.0";
 import {
     closeMenu,
     generateStats,
@@ -40,14 +41,15 @@ import {
     showErrorState,
     showToast,
     yieldToPaint
-} from "./ui.js?v=1.10.1";
+} from "./ui.js?v=1.11.0";
 
 /** "Load DMs" button: validates the picked file, then scans the ZIP. */
 export async function initViewer({ file: fileOverride = null, record = null } = {}) {
     if (igState.isLoading) return;
     const file = fileOverride || $("ig-file-input")?.files?.[0] || igState.selectedFile;
     if (!file) { showToast("Please select an Instagram export ZIP", "warn"); return; }
-    if (!file.name.toLowerCase().endsWith(".zip")) { showToast("Please select a .zip file", "warn"); return; }
+    const isJson = /\.json$/i.test(file.name);
+    if (!isJson && !/\.zip$/i.test(file.name)) { showToast("Please select a .zip file", "warn"); return; }
 
     if (exceedsCompatLimit(file)) {
         showToast(fileTooLargeMessage(file), "error");
@@ -70,20 +72,28 @@ export async function initViewer({ file: fileOverride = null, record = null } = 
     igState.restoreOwner = record?.ownerName || "";
     if (record?.ownerName && $("ig-my-name") && !$("ig-my-name").value.trim()) $("ig-my-name").value = record.ownerName;
 
-    setLoading(true, "Opening ZIP", "Reading your Instagram export...");
+    setLoading(true, isJson ? "Opening conversation" : "Opening ZIP", "Reading your Instagram export...");
     try {
         await yieldToPaint();
         if (isStaleZip()) return;
-        const { BlobReader, ZipReader } = await loadZip();
-        if (isStaleZip()) return;
-        const reader = new ZipReader(new BlobReader(file));
-        const entries = await reader.getEntries();
+        let reader = null;
+        let entries;
+        if (isJson) {
+            entries = [entryForJson(file)];
+        } else {
+            const { BlobReader, ZipReader } = await loadZip();
+            if (isStaleZip()) return;
+            reader = new ZipReader(new BlobReader(file));
+            entries = await reader.getEntries();
+        }
         if (isStaleZip()) {
-            reader.close().catch(() => {});
+            reader?.close().catch(() => {});
             return;
         }
         igState.zipEntries = entries;
         igState.zipReader = reader;
+        // Once per archive: every conversation looks its media up in here.
+        buildMediaStore(entries);
 
         setLoading(true, "Scanning threads", "Finding message folders...");
         await yieldToPaint();
@@ -108,6 +118,11 @@ export async function initViewer({ file: fileOverride = null, record = null } = 
         showErrorState("Couldn't load this file", err.message || "Make sure it's a valid Instagram JSON export ZIP.");
         setLoading(false);
     }
+}
+
+/** A bare message_N.json, dressed as the only conversation of an archive. */
+function entryForJson(file) {
+    return { directory: false, filename: "messages/inbox/conversation/message_1.json", getData: () => file.text() };
 }
 
 /** Returns every per-thread field of `igState` to its default. */
@@ -137,7 +152,8 @@ function resetThreadState() {
     $("ig-sender-filter-container")?.setAttribute("hidden", "");
     igState.renderRange = { start: 0, end: 0 };
     syncScrollLatest();
-    clearMediaStore(igState);
+    voice.reset();
+    releaseAllMediaUrls(igState);
     lazyMedia.disconnect();
     if ($("ig-message-list")) $("ig-message-list").innerHTML = "";
 }
@@ -165,6 +181,7 @@ export async function loadThread(thread) {
         const sortedFiles = sortMessageFiles(thread.files);
 
         let allRaw = [];
+        let damagedParts = 0;
         let threadTitle = folderLabel(thread.folder);
         let participants = [];
 
@@ -175,7 +192,10 @@ export async function loadThread(thread) {
             const text = await sortedFiles[i].getData(new TextWriter("utf-8"));
             if (isStale()) return;
             const data = parseMessageFile(text);
-            if (!data) continue;
+            if (!data) {
+                damagedParts += 1;
+                continue;
+            }
             if (typeof data.title === "string" && data.title) threadTitle = fixMojibake(data.title);
             if (Array.isArray(data.participants) && data.participants.length && !participants.length) {
                 participants = data.participants.map((p) => fixMojibake(String(p?.name || ""))).filter(Boolean);
@@ -199,18 +219,15 @@ export async function loadThread(thread) {
         igState.chatTitle = threadTitle;
         igState.participants = participants;
 
-        // Build media store from all non-JSON files in the ZIP
-        buildMediaStore(igState.zipEntries);
-
-        const validRaw = allRaw.filter((m) => !m.is_unsent);
-        allRaw = null; // release raw message array memory before parsing
-        parseMessages(validRaw);
+        parseMessages(allRaw);
+        allRaw = null; // release the raw records
         generateStats();
 
         if (igState.messageOnlyCount === 0) {
             resetChatChrome();
-            showEmptyThreadState(igState.threads.length > 1 ? () => showThreadSelector(igState.threads, loadThread) : null);
-            showToast("No messages found in this thread", "error");
+            const damaged = damagedParts > 0 && damagedParts === sortedFiles.length;
+            showEmptyThreadState(igState.threads.length > 1 ? () => showThreadSelector(igState.threads, loadThread) : null, { damaged });
+            showToast(damaged ? "This conversation's file is damaged" : "No messages found in this thread", "error");
             setLoading(false);
             return;
         }
@@ -223,7 +240,8 @@ export async function loadThread(thread) {
         populateInstagramSenderFilter();
         renderChatList();
         scrollToBottom();
-        showToast(`Loaded ${igState.messageOnlyCount.toLocaleString()} messages`);
+        if (damagedParts) showToast(`Loaded ${igState.messageOnlyCount.toLocaleString()} messages. ${damagedParts} of ${sortedFiles.length} files in this conversation couldn't be read.`, "warn");
+        else showToast(`Loaded ${igState.messageOnlyCount.toLocaleString()} messages`);
         if (isMobileLayout()) setSidebarState(false);
         if (igState.activeImportId) {
             try { await markInstagramImportOpened(thread); }
@@ -342,6 +360,7 @@ function updateUI() {
     document.querySelectorAll("[data-export-btn]").forEach((button) => { button.hidden = false; });
     refreshThreadChrome();
     syncBackButtons();
+    document.dispatchEvent(new CustomEvent("chatlume:chat-changed"));
 }
 
 /**
@@ -365,12 +384,13 @@ export function refreshThreadChrome() {
 
 export { populateInstagramSenderFilter };
 
-/** Adds the two HTML export choices to the header menu. */
+/** Adds the export choices to the header menu. */
 function ensureExportButton() {
     const menu = $("ig-header-menu");
     if (!menu || $("ig-export-chat-btn")) return;
 
-    const addButton = (id, label, icon, includeAttachments) => {
+    const addButton = (id, label, icon, format) => {
+        const includeAttachments = format === "zip";
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "menu-item";
@@ -381,13 +401,19 @@ function ensureExportButton() {
             closeMenu();
             btn.disabled = true;
             try {
+                const title = `${shownTitle()}${igState.selectedSenders.length ? ` (${getInstagramSenderSummary(igState.selectedSenders.map(display.name))})` : ""}`;
+                if (format === "md") {
+                    exportChatAsMarkdown({ title, messageCount: visibleMessageCount(), messages: collectExportMessages() });
+                    showToast("Chat exported as Markdown");
+                    return;
+                }
                 if (includeAttachments) showToast("Preparing chat and attachments…");
                 const result = await exportChatAsHTML({
                     theme: "instagram",
                     colorScheme: document.body.classList.contains("light-theme") ? "light" : "dark",
                     includeAttachments,
                     mediaStore: igState.mediaStore,
-                    title: `${shownTitle()}${igState.selectedSenders.length ? ` (${getInstagramSenderSummary(igState.selectedSenders.map(display.name))})` : ""}`,
+                    title,
                     messageCount: visibleMessageCount(),
                     messages: collectExportMessages()
                 });
@@ -405,6 +431,7 @@ function ensureExportButton() {
         menu.appendChild(btn);
     };
 
-    addButton("ig-export-chat-btn", "Export without attachments (.html)", "ph-file-text", false);
-    addButton("ig-export-chat-media-btn", "Export with attachments (.zip)", "ph-file-zip", true);
+    addButton("ig-export-chat-btn", "Export without attachments (.html)", "ph-file-html", "html");
+    addButton("ig-export-chat-media-btn", "Export with attachments (.zip)", "ph-file-zip", "zip");
+    addButton("ig-export-chat-md-btn", "Export as Markdown (.md)", "ph-file-md", "md");
 }

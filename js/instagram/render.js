@@ -8,30 +8,31 @@
  * message list the HTML export consumes.
  * ============================================================================
  */
-import { $, escapeAttribute, escapeHtml } from "../shared/dom.js?v=1.10.1";
-import { colorForName } from "../shared/colors.js?v=1.10.1";
-import { releaseOffscreenMediaUrls } from "../shared/media-urls.js?v=1.10.1";
-import { describeReactionGroup, groupReactions } from "../shared/reactions.js?v=1.10.1";
-import { closeReactionPopover } from "./reactions.js?v=1.10.1";
-import { buildMaskedRichText, buildRichText, highlightOutsideTags, maskTextForSharing, maskUrlLabel, safeHttpUrl } from "../shared/text.js?v=1.10.1";
+import { $, escapeAttribute, escapeHtml } from "../shared/dom.js?v=1.11.0";
+import { colorForName, senderColorStyle } from "../shared/colors.js?v=1.11.0";
+import { releaseOffscreenMediaUrls } from "../shared/media-urls.js?v=1.11.0";
+import { describeReactionGroup, groupReactions } from "../shared/reactions.js?v=1.11.0";
+import { closeReactionPopover } from "./reactions.js?v=1.11.0";
+import { buildMaskedRichText, buildRichText, highlightOutsideTags, initialsFor, maskTextForSharing, maskUrlLabel, safeHttpUrl } from "../shared/text.js?v=1.11.0";
 import {
     clampRenderRange,
     createBottomPin,
     paginateOnScroll,
     syncScrollLatestButton,
     tailRange
-} from "../shared/virtual-list.js?v=1.10.1";
-import { IG_BATCH_SIZE, IG_MAX_RENDERED, igState } from "./state.js?v=1.10.1";
-import { lazyMedia } from "./media.js?v=1.10.1";
-import { closeMenu } from "./ui.js?v=1.10.1";
-import { formatDateLabel, formatMessageTime } from "./format.js?v=1.10.1";
-import { display } from "./anonymize.js?v=1.10.1";
-import { shareKindOf } from "./parser.js?v=1.10.1";
+} from "../shared/virtual-list.js?v=1.11.0";
+import { IG_BATCH_SIZE, IG_MAX_RENDERED, igState } from "./state.js?v=1.11.0";
+import { lazyMedia, voice } from "./media.js?v=1.11.0";
+import { closeMenu } from "./ui.js?v=1.11.0";
+import { formatDateLabel, formatMessageTime } from "./format.js?v=1.11.0";
+import { renderVoiceNote } from "../shared/voice-note.js?v=1.11.0";
+import { display } from "./anonymize.js?v=1.11.0";
+import { shareKindOf } from "./parser.js?v=1.11.0";
 
 export const getColor = (name) => colorForName(name, igState.colorMap);
 
-/** Decorative bar heights for the voice-note waveform. */
-const WAVEFORM_BARS = [30, 50, 70, 45, 80, 60, 35, 90, 55, 75, 40, 85, 65, 50, 70, 45, 80, 35, 65, 90, 50, 40, 75, 60, 85, 45, 70, 55, 80, 40];
+/** A silence this long gets a time of its own between the messages. */
+const TIME_GAP_MS = 60 * 60 * 1000;
 
 // ── Main render ─────────────────────────────────────────────────────────────
 
@@ -45,7 +46,7 @@ export function renderChatList() {
     lazyMedia.disconnect();
     releaseOffscreenMediaUrls(igState);
 
-    let lastSender = null;
+    const isGroup = Object.keys(igState.senderStats).length > 2;
     let html = "";
 
     for (let i = igState.renderRange.start; i < igState.renderRange.end; i++) {
@@ -54,57 +55,72 @@ export function renderChatList() {
 
         if (item.type === "date") {
             html += `<div class="system-msg sticky-date" id="${item.id}">${escapeHtml(formatDateLabel(item.ts, igState.settings))}</div>`;
-            lastSender = null;
-            continue;
+        } else if (item.type === "system") {
+            html += `<div class="system-msg ig-event" id="${item.id}" dir="auto">${highlight(escapeHtml(display.text(item.content)))}</div>`;
+        } else {
+            // Neighbours come from the list, not the window, so a run looks the
+            // same wherever the window happens to begin.
+            const previous = igState.filteredMessages[i - 1];
+            const next = igState.filteredMessages[i + 1];
+            if (startsAfterGap(previous, item)) html += `<div class="ig-time-divider" aria-hidden="true">${escapeHtml(formatMessageTime(item.ts, igState.settings))}</div>`;
+            html += renderMessageRow(item, { isFirst: !sameRun(previous, item), isLast: !sameRun(item, next), isGroup });
         }
-
-        if (item.type === "system") {
-            html += `<div class="system-msg" id="${item.id}">${escapeHtml(display.text(item.content))}</div>`;
-            lastSender = null;
-            continue;
-        }
-
-        html += renderMessageRow(item, item.sender !== lastSender);
-        lastSender = item.sender;
     }
 
     list.innerHTML = html;
     syncFocusedSearchResult();
+    voice.sync();
     lazyMedia.hydrate();
     syncScrollLatest();
 }
 
-/** One bubble. `isFirst` adds the tail and (for others) the sender name. */
-function renderMessageRow(item, isFirst) {
-    const tailClass = isFirst ? (item.isMe ? "tail-out" : "tail-in") : "";
-    const flashClass = item.id === igState.flashMessageId ? "msg-flash" : "";
-    const rowClass = `msg-row ${item.isMe ? "sent" : "received"} ${isFirst ? "tail" : ""} ${tailClass} ${flashClass}`.replace(/\s+/g, " ").trim();
+const startsAfterGap = (previous, item) => !previous || previous.type === "date" || item.ts - (previous.ts || 0) > TIME_GAP_MS;
 
-    const senderHtml = igState.settings.showSenderNames && !item.isMe && isFirst
-        ? `<div class="sender" style="color:${getColor(item.sender)}">${escapeHtml(display.name(item.sender))}</div>`
+/** Whether two neighbours belong to one unbroken run by the same person. */
+export function sameRun(first, second) {
+    return first?.type === "msg" && second?.type === "msg" && first.sender === second.sender && !startsAfterGap(first, second);
+}
+
+/**
+ * One bubble. A run by one person joins up: the sender's name (groups only)
+ * sits on its first bubble and their avatar beside its last. The time isn't
+ * in the bubble; it shows beside it on hover, focus or tap.
+ */
+function renderMessageRow(item, { isFirst, isLast, isGroup }) {
+    const rowClass = [
+        "msg-row", item.isMe ? "sent" : "received",
+        isFirst && "run-first", isLast && "run-last",
+        item.id === igState.flashMessageId && "msg-flash"
+    ].filter(Boolean).join(" ");
+
+    const senderHtml = isGroup && igState.settings.showSenderNames && !item.isMe && isFirst
+        ? `<div class="sender" dir="auto">${highlight(escapeHtml(display.name(item.sender)))}</div>`
         : "";
-
-    let textHtml = "";
-    if (item.text) {
-        textHtml = `<div class="msg-text ${!item.mediaItems.length && !item.shareLink && !item.shareText ? "has-meta" : ""}">${linkifyAndHighlight(item.text)}</div>`;
-    }
-
+    const avatarHtml = !item.isMe && isLast
+        ? `<span class="ig-avatar" style="${senderColorStyle(getColor(item.sender))}" aria-hidden="true">${escapeHtml(initialsFor(display.name(item.sender)))}</span>`
+        : "";
+    const textHtml = item.text ? `<div class="msg-text" dir="auto">${linkifyAndHighlight(item.text)}</div>` : "";
     const mediaHtml = item.mediaItems.length ? renderMediaStack(item.mediaItems) : "";
-
-    let shareHtml = "";
-    if (item.shareLink || item.shareText) {
-        shareHtml = renderShare(item);
-    }
-
+    const shareHtml = item.shareLink || item.shareText ? renderShare(item) : "";
     const reactionsHtml = item.reactions.length ? renderReactions(item) : "";
+    // A photo or a card is its own shape; a bubble around it is only a frame.
+    const bare = !item.text && (mediaHtml || shareHtml) ? " is-bare" : "";
 
     return `
       <article class="${rowClass}${reactionsHtml ? " has-reactions" : ""}" id="${item.id}">
-        <div class="bubble">
-          ${senderHtml}${textHtml}${mediaHtml}${shareHtml}
-          <div class="meta"><span>${escapeHtml(formatMessageTime(item.ts, igState.settings))}</span></div>
-        </div>${reactionsHtml}
+        ${senderHtml}${avatarHtml}
+        <div class="bubble${bare}">${textHtml}${mediaHtml}${shareHtml}<time class="ig-time">${escapeHtml(formatMessageTime(item.ts, igState.settings))}</time></div>${reactionsHtml}
       </article>`;
+}
+
+/** Tapping a bubble shows its time; touch screens have no hover. */
+export function toggleMessageTime(event) {
+    const bubble = event.target.closest(".bubble");
+    if (!bubble || event.target.closest("a, button, video, [role=slider]") || !window.getSelection()?.isCollapsed) return;
+    const row = bubble.closest(".msg-row");
+    const shown = row.classList.contains("is-time-shown");
+    row.parentElement.querySelectorAll(".is-time-shown").forEach((other) => other.classList.remove("is-time-shown"));
+    row.classList.toggle("is-time-shown", !shown);
 }
 
 const SHARE_LABELS = { reel: "Reel", post: "Post", video: "Video", story: "Story" };
@@ -181,7 +197,7 @@ function renderMediaStack(items) {
 function renderMediaItem(item) {
     const name = display.fileName(item.name);
     if (item.status === "missing") {
-        return `<div class="media-missing"><div class="media-missing-head"><i class="ph-fill ph-warning-circle"></i><div><strong>${escapeHtml(name || "Missing media")}</strong><span>Not included in this export.</span></div></div></div>`;
+        return `<div class="media-missing"><i class="ph ph-paperclip" aria-hidden="true"></i><span><strong dir="auto">${highlight(escapeHtml(name || "Missing media"))}</strong><small>Not in this export</small></span></div>`;
     }
 
     const media = igState.mediaStore.get(item.id);
@@ -202,11 +218,10 @@ function renderMediaItem(item) {
     }
 
     if (item.kind === "audio") {
-        const waveHtml = WAVEFORM_BARS.map((height) => `<span style="height:${height}%"></span>`).join("");
-        return `<div class="media-audio ig-voice-note"><div class="voice-note-row"><i class="ph-fill ph-microphone voice-mic-icon"></i><div class="voice-waveform">${waveHtml}</div><span class="voice-duration" data-media-id="${item.id}">–:––</span></div><audio controls preload="metadata" data-lazy-media="${item.id}" data-media-id="${item.id}"></audio></div>`;
+        return renderVoiceNote(item, { media, name });
     }
 
-    return `<div class="media-doc"><div class="media-doc-head"><i class="ph-fill ph-file"></i><div><strong>${escapeHtml(name)}</strong></div></div><div class="media-doc-actions"><button type="button" class="media-doc-link" data-open-media="${item.id}">Preview</button><button type="button" class="media-doc-link" data-download-media="${item.id}">Download</button></div></div>`;
+    return `<div class="media-doc"><div class="media-doc-head"><i class="ph-fill ph-file"></i><div><strong>${highlight(escapeHtml(name))}</strong></div></div><div class="media-doc-actions"><button type="button" class="media-doc-link" data-open-media="${item.id}">Preview</button><button type="button" class="media-doc-link" data-download-media="${item.id}">Download</button></div></div>`;
 }
 
 /** Pills shown before the rest fold into a "+N" pill. */

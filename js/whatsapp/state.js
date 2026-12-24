@@ -7,7 +7,7 @@
  * session.js returns the per-chat fields to their defaults before each load.
  * ============================================================================
  */
-import { DEFAULT_SETTINGS } from "../settings.js?v=1.10.1";
+import { DEFAULT_SETTINGS } from "../settings.js?v=1.11.0";
 
 /** Rows added to the virtual window per scroll step. */
 export const BATCH_SIZE = 60;
@@ -52,6 +52,7 @@ export const state = {
     mediaLookup: new Map(),
     mediaUrls: new Set(),
     activeMediaId: "",
+    playingVoiceId: "",
     pinnedMediaIds: new Set(), // shown by the gallery, so never revoked from under it
     zipReader: null,
 

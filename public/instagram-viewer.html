@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://umami.parassharma.in/script.js; connect-src 'self' blob: data: https://umami.parassharma.in/api/send; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="color-scheme" content="dark light">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#111b21">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,12 +14,12 @@
     <meta name="author" content="Paras Sharma">
     <meta name="application-name" content="ChatLume">
     <meta name="robots" content="index, follow">
-    <link rel="canonical" href="https://chatlume.app/instagram-viewer">
+    <link rel="canonical" href="https://chatlume.app/public/instagram-viewer.html">
     <meta property="og:site_name" content="ChatLume">
     <meta property="og:title" content="ChatLume – Private Instagram DM Viewer">
     <meta property="og:description" content="View Instagram DM exports locally in your browser. 100% private, no uploads.">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://chatlume.app/instagram-viewer">
+    <meta property="og:url" content="https://chatlume.app/public/instagram-viewer.html">
     <meta property="og:image" content="https://chatlume.app/assets/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -29,223 +32,17 @@
     <meta name="twitter:image" content="https://chatlume.app/assets/og-image.png">
     <link rel="icon" href="../assets/favicon.ico" sizes="any">
     <link rel="icon" href="../assets/logo-192.png" type="image/png">
-    <link rel="stylesheet" href="../css/style.css?v=1.10.1">
+    <link rel="stylesheet" href="../css/style.css?v=1.11.0">
+    <link rel="stylesheet" href="../css/icons.css?v=1.11.0">
+    <link rel="stylesheet" href="../css/viewer.css?v=1.11.0">
+    <link rel="stylesheet" href="../css/instagram.css?v=1.11.0">
     <link rel="manifest" href="../manifest.json">
     <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-    <link rel="preconnect" href="https://cdn.jsdelivr.net">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/duotone/style.css">
-    <script type="module" src="../js/instagram.js?v=1.10.1"></script>
     <script defer src="https://umami.parassharma.in/script.js" data-website-id="f3047984-3a15-4f29-8410-82a6d68f0746"></script>
-    <style>
-        /* ── Instagram accent overrides ── */
-        .ig-brand { background: linear-gradient(135deg,#833AB4,#C13584,#E1306C); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
-        .ig-brand-solid { background: linear-gradient(135deg,#833AB4,#C13584,#E1306C); }
-        #ig-drop-target:hover, #ig-drop-target.dragover { border-color: #C13584; }
-        #ig-drop-target.ready { border-color: #C13584; }
-        .ig-avatar-gradient { background: linear-gradient(135deg,#833AB4,#C13584,#E1306C); }
-
-        /* Instagram-themed drag overlay accent */
-        #ig-drag-overlay .drag-overlay-inner { border-color: #C13584; background: rgba(193,53,132,0.08); }
-        #ig-drag-overlay .drag-overlay-inner i { color: #C13584; }
-
-        /* ── Instagram DM visual redesign ──
-           These used to be unconditional (`#000 !important`, hard-coded #1e1e1e
-           bubbles), so the theme toggle only ever repainted the sidebar and the
-           conversation stayed black — light theme was effectively broken on this
-           page. Every surface colour is now a token, swapped by .light-theme. */
-        :root {
-            --ig-canvas: #000;
-            --ig-recv-bg: #1e1e1e;
-            --ig-recv-border: rgba(255, 255, 255, 0.06);
-            --ig-chip-bg: rgba(30, 30, 30, 0.85);
-            --ig-chip-border: rgba(255, 255, 255, 0.06);
-        }
-        body.light-theme {
-            --ig-canvas: #fafafa;
-            --ig-recv-bg: #ffffff;
-            --ig-recv-border: #e4e4e4;
-            --ig-chip-bg: rgba(255, 255, 255, 0.9);
-            --ig-chip-border: #e4e4e4;
-        }
-
-        /* One accent per viewer: controls used to stay WhatsApp green here. */
-        body { --primary: #e0529c; --primary-hover: #ec6fb0; --focus-ring: 0 0 0 3px rgba(193, 53, 132, 0.28); }
-        body.light-theme { --primary: #c13584; --primary-hover: #a82b72; }
-        .btn-primary:not(.btn-danger), .btn-wrapped { background: linear-gradient(135deg, #833AB4, #C13584); color: #fff; }
-        .btn-wrapped:hover { box-shadow: 0 4px 15px rgba(193, 53, 132, 0.4); }
-        .wrapped-card { background: linear-gradient(135deg, #24103a, #0b141a, #3a1029); border-color: rgba(193, 53, 132, 0.4); box-shadow: 0 8px 32px rgba(193, 53, 132, 0.15); }
-        .wrapped-card::before { background: radial-gradient(circle, rgba(193, 53, 132, 0.12) 0%, transparent 60%); }
-        .drop-target.ready, .drop-target:hover, .drop-target.dragover { background: rgba(193, 53, 132, 0.08); }
-        .privacy-pill { background: rgba(193, 53, 132, 0.1); border-color: rgba(193, 53, 132, 0.2); }
-        .progress-val, .loader-content .fill { background: linear-gradient(90deg, #833AB4, #C13584); }
-        .sender-filter-container.has-filter .sender-filter-btn { border-color: rgba(193, 53, 132, 0.5); background: rgba(193, 53, 132, 0.12); }
-        #ig-toast:not(.is-error):not(.is-warn):not(.is-info) { background: #c13584; }
-
-        .chat-interface { background: var(--ig-canvas) !important; }
-        .messages-viewport { background: var(--ig-canvas) !important; }
-        .chat-bg { display: none !important; }
-
-        /* Sent bubbles: Instagram blue/purple gradient (identical in both themes) */
-        #ig-message-list .msg-row.sent .bubble {
-            background: linear-gradient(135deg, #405DE6 0%, #833AB4 50%, #C13584 100%);
-            border: none;
-            color: #fff;
-        }
-        #ig-message-list .msg-row.sent .meta { color: rgba(255,255,255,0.65); }
-        #ig-message-list .tail-out .bubble::after { background: #C13584; }
-
-        #ig-message-list .msg-row.received .bubble {
-            background: var(--ig-recv-bg);
-            border: 1px solid var(--ig-recv-border);
-            color: var(--text-primary);
-        }
-        #ig-message-list .tail-in .bubble::before { background: var(--ig-recv-bg); }
-
-        /* Wider max-width for IG style */
-        #ig-message-list .msg-row { max-width: min(70%, 560px); }
-
-        #ig-viewport .system-msg {
-            background: var(--ig-chip-bg);
-            border-color: var(--ig-chip-border);
-        }
-        /* The story ring's inner cut-out has to match the canvas behind it. */
-        .ig-story-ring-inner { border-color: var(--ig-canvas) !important; }
-
-        /* ── Story-style header avatar ── */
-        .ig-story-ring {
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            padding: 2px;
-            background: linear-gradient(135deg, #833AB4, #C13584, #E1306C, #FD1D1D, #FCAF45);
-            flex-shrink: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .ig-story-ring-inner {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            border: 2px solid #000;
-            background: #262626;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        /* ── Instagram wordmark ── */
-        .ig-wordmark {
-            font-size: 18px;
-            font-style: italic;
-            font-weight: 800;
-            background: linear-gradient(135deg, #833AB4, #C13584, #E1306C);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            letter-spacing: -0.5px;
-            line-height: 1;
-        }
-
-        /* ── Reaction pills: a row just under the bubble (clear of its timestamp) ── */
-        .ig-reactions {
-            position: relative;
-            z-index: 1;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            max-width: 100%;
-            margin: 3px 6px 2px;
-        }
-        .ig-reaction {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            min-height: 28px;
-            min-width: 32px;
-            justify-content: center;
-            background: var(--ig-recv-bg);
-            border: 1px solid var(--ig-recv-border);
-            border-radius: 14px;
-            padding: 1px 8px;
-            font: inherit;
-            font-size: 14px;
-            line-height: 1;
-            color: var(--text-primary);
-            cursor: pointer;
-            -webkit-user-select: none;
-            user-select: none;
-            -webkit-touch-callout: none;
-            -webkit-tap-highlight-color: transparent;
-            touch-action: manipulation;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-        }
-        .ig-reaction:hover, .ig-reaction.is-open { border-color: #C13584; }
-        .ig-reaction:focus-visible { outline: 2px solid #C13584; outline-offset: 2px; }
-        .ig-reaction small { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
-        .ig-reaction-more { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
-        .msg-row.has-reactions { margin-bottom: 6px; }
-
-        /* ── Shared link ── */
-        .ig-share-link {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            background: rgba(131,58,180,0.08);
-            border: 1px solid rgba(193,53,132,0.2);
-            border-radius: 10px;
-            padding: 8px 11px;
-            margin-top: 4px;
-            font-size: 13px;
-        }
-        .ig-share-link i { color: #C13584; flex-shrink: 0; }
-        .ig-share-link a { color: var(--primary); text-decoration: none; word-break: break-all; }
-        .msg-row.sent .ig-share-link { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.24); }
-        .msg-row.sent .ig-share-link :is(a, i), .msg-row.sent .msg-text a { color: #fff; }
-        .msg-row.sent .media-doc-link { color: #fff; }
-        .bubble:has(.ig-share-link, .ig-share-card, .msg-media-stack) { padding-bottom: 20px; }
-        .bubble .msg-media-stack { padding-bottom: 0; }
-        .ig-reaction-emoji, .reaction-popover-emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
-        .ig-share-link a:hover { text-decoration: underline; }
-
-        /* ── Thread selector panel ── */
-        #ig-thread-panel .section-label { padding: 12px 16px 6px; }
-        #ig-thread-panel .panel-hint {
-            font-size: 13px;
-            color: var(--text-secondary);
-            padding: 0 16px 12px;
-            line-height: 1.5;
-        }
-    </style>
-    <script>
-        // Apply the saved theme before first paint. Without this the viewer
-        // painted its dark palette and then swapped to light at
-        // DOMContentLoaded, so every load flashed for light-theme users.
-        (function () {
-            try {
-                if (localStorage.getItem("chatlume-theme") === "light") {
-                    document.documentElement.setAttribute("data-boot-theme", "light");
-                }
-            } catch (e) {}
-        })();
-    </script>
-    <style>
-        html[data-boot-theme="light"] { background: #f8f9fa; }
-    </style>
+    <script type="module" src="../js/instagram.js?v=1.11.0"></script>
 </head>
 <body>
-    <script>
-        (function () {
-            if (document.documentElement.getAttribute("data-boot-theme") === "light") {
-                document.body.classList.add("light-theme");
-            }
-        })();
-    </script>
+    <script src="../js/boot.js?v=1.11.0"></script>
 
     <nav class="app-nav">
         <a href="../index.html" class="back-home"><i class="ph ph-house"></i> Home</a>
@@ -276,6 +73,7 @@
             <header class="sidebar-header">
                 <span class="ig-wordmark" style="padding:4px 6px">Instagram</span>
                 <div class="sidebar-nav">
+                    <button id="install-pwa" type="button" title="Install App" aria-label="Install App" hidden><i class="ph ph-download-simple"></i></button>
                     <button id="ig-open-stats" type="button" title="Analytics" aria-label="Open analytics"><i class="ph ph-chart-pie-slice"></i></button>
                     <button id="ig-open-settings" type="button" title="Settings" aria-label="Open settings"><i class="ph ph-gear-six"></i></button>
                     <button id="ig-theme-toggle" type="button" title="Toggle Theme" aria-label="Toggle theme"><i class="ph ph-moon-stars"></i></button>
@@ -296,7 +94,7 @@
                     <button class="drop-target" id="ig-drop-target" type="button">
                         <i class="ph ph-file-zip" aria-hidden="true"></i>
                         <p>Drop <strong>.zip</strong> export</p>
-                        <input type="file" id="ig-file-input" accept=".zip" hidden>
+                        <input type="file" id="ig-file-input" accept=".zip,.json" hidden>
                         <span class="btn-secondary">Browse</span>
                         <span class="mobile-tap-hint">Tap to select a file</span>
                     </button>
@@ -309,14 +107,14 @@
                             <i class="ph ph-question"></i> How to export Instagram DMs
                         </a>
                     </div>
-                    <div class="app-version-label" data-app-version>v1.10.1</div>
+                    <div class="app-version-label" data-app-version>v1.11.0</div>
                 </section>
 
                 <!-- Thread selector -->
                 <section class="chat-list hidden" id="ig-thread-panel" aria-label="Thread list">
                     <button type="button" class="btn-secondary upload-back" data-ig-back hidden><i class="ph ph-arrow-left"></i> Back to open chat</button>
                     <button type="button" class="btn-secondary import-another" data-ig-another-export><i class="ph ph-file-arrow-up"></i> Open another export</button>
-                    <div class="section-label">SELECT A CONVERSATION</div>
+                    <div class="section-label">Select a conversation</div>
                     <label class="thread-filter" for="ig-thread-filter">
                         <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
                         <input type="text" id="ig-thread-filter" placeholder="Filter conversations" autocomplete="off" aria-label="Filter conversations">
@@ -366,10 +164,10 @@
                             <span class="label">Media</span>
                         </div>
                     </div>
-                    <div class="section-label">EMOJI INSIGHTS</div>
+                    <div id="ig-stats-empty"></div>
+                    <div id="ig-insights"></div>
+                    <h3 class="section-label">Emojis</h3>
                     <div class="emoji-grid" id="ig-emoji-grid"></div>
-                    <div class="section-label">ACTIVITY BREAKDOWN</div>
-                    <div class="stats-list" id="ig-stats-list"></div>
                 </div>
             </section>
             <section class="drawer" id="ig-settings-drawer" aria-label="Instagram settings">
@@ -379,7 +177,7 @@
                 </div>
                 <div class="drawer-scroll">
                     <div class="settings-group">
-                        <div class="section-label">TIME DISPLAY</div>
+                        <h3 class="section-label">Time display</h3>
                         <label class="setting-row" for="ig-setting-time-format"><span><strong>Time Format</strong><small>Choose 12-hour or 24-hour timestamps.</small></span>
                             <select id="ig-setting-time-format" data-ig-setting="timeFormat"><option value="12">12-hour</option><option value="24">24-hour</option></select>
                         </label>
@@ -391,7 +189,7 @@
                         </label>
                     </div>
                     <div class="settings-group">
-                        <div class="section-label">DATE DISPLAY</div>
+                        <h3 class="section-label">Date display</h3>
                         <label class="setting-row" for="ig-setting-date-format"><span><strong>Date Format</strong><small>Choose the date marker format.</small></span>
                             <select id="ig-setting-date-format" data-ig-setting="dateFormat"><option value="long">Long</option><option value="dmy">DD/MM/YYYY</option><option value="mdy">MM/DD/YYYY</option><option value="ymd">YYYY/MM/DD</option></select>
                         </label>
@@ -405,12 +203,12 @@
                             <span><strong>You in This Chat</strong><small>Whose messages sit on the right.</small></span>
                             <select id="ig-setting-identity"><option value="">Not set</option></select>
                         </label>
-                        <label class="setting-row" for="ig-setting-show-senders"><span><strong>Sender Names</strong><small>Show incoming sender names above grouped messages.</small></span>
+                        <label class="setting-row" for="ig-setting-show-senders"><span><strong>Sender Names</strong><small>Show names above messages in group conversations.</small></span>
                             <input type="checkbox" id="ig-setting-show-senders" data-ig-setting="showSenderNames">
                         </label>
                     </div>
                     <div class="settings-group">
-                        <div class="section-label">PERSISTENT STORAGE</div>
+                        <h3 class="section-label">Persistent storage</h3>
                         <label class="setting-row" for="ig-setting-persistent-storage"><span><strong>Persistent Storage</strong><small>Keep Instagram export ZIPs on this device. Nothing is uploaded.</small></span>
                             <input type="checkbox" id="ig-setting-persistent-storage" data-ig-setting="persistentStorage">
                         </label>
@@ -474,6 +272,7 @@
                     <span id="ig-search-counter" aria-live="polite"></span>
                     <button id="ig-search-up" type="button" aria-label="Previous result"><i class="ph ph-caret-up"></i></button>
                     <button id="ig-search-down" type="button" aria-label="Next result"><i class="ph ph-caret-down"></i></button>
+                    <button id="ig-search-list-toggle" type="button" aria-label="Show results as a list" title="Show results as a list" aria-controls="ig-search-results" aria-expanded="false" disabled><i class="ph ph-list-bullets" aria-hidden="true"></i></button>
                 </div>
             </section>
 
@@ -486,6 +285,7 @@
                 <i class="ph-bold ph-arrow-down" aria-hidden="true"></i>
             </button>
             <div class="viewport-wrap">
+                <div class="search-results" id="ig-search-results" hidden></div>
                 <div class="search-empty" id="ig-search-empty" hidden role="status">
                     <i class="ph-duotone ph-magnifying-glass"></i>
                     <h3>No messages matched</h3>
@@ -511,7 +311,7 @@
             </section>
             </div>
 
-            <footer class="chat-footer" aria-label="About this view"><i class="ph-fill ph-lock-simple" aria-hidden="true"></i> Read-only view · stays on your device</footer>
+            <footer class="chat-footer ig-composer" aria-label="About this view"><span><i class="ph ph-lock-simple" aria-hidden="true"></i> Read-only, and it stays on your device</span></footer>
         </main>
 
         <!-- Media modal -->
@@ -586,6 +386,6 @@
 
     
 
-    <script src="../js/site.js?v=1.10.1" defer></script>
+    <script src="../js/site.js?v=1.11.0" defer></script>
 </body>
 </html>

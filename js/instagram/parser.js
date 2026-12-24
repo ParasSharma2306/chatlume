@@ -8,14 +8,14 @@
  * and message helpers are covered by tests/instagram.test.mjs.
  * ============================================================================
  */
-import { countEmojis } from "../shared/emoji.js?v=1.10.1";
-import { baseName, detectMediaType } from "../shared/media-types.js?v=1.10.1";
-import { tailRange } from "../shared/virtual-list.js?v=1.10.1";
-import { initialsFor } from "../shared/text.js?v=1.10.1";
-import { normalizeReactions } from "../shared/reactions.js?v=1.10.1";
-import { fixMojibake } from "./mojibake.js?v=1.10.1";
-import { formatDateLabel, formatMessageTime } from "./format.js?v=1.10.1";
-import { IG_MAX_RENDERED, igState } from "./state.js?v=1.10.1";
+import { countEmojis } from "../shared/emoji.js?v=1.11.0";
+import { baseName, detectMediaType } from "../shared/media-types.js?v=1.11.0";
+import { tailRange } from "../shared/virtual-list.js?v=1.11.0";
+import { initialsFor } from "../shared/text.js?v=1.11.0";
+import { normalizeReactions } from "../shared/reactions.js?v=1.11.0";
+import { fixMojibake } from "./mojibake.js?v=1.11.0";
+import { formatDateLabel, formatMessageTime } from "./format.js?v=1.11.0";
+import { IG_MAX_RENDERED, igState } from "./state.js?v=1.11.0";
 
 // ── Thread discovery ────────────────────────────────────────────────────────
 
@@ -68,9 +68,15 @@ export function sortMessageFiles(files) {
 
 /** Returns valid messages in chronological order, with stable ties. */
 export function sortMessagesChronologically(messages) {
+    // A record without a time stays beside its neighbour in the file rather
+    // than sinking to 1 January 1970.
+    let neighbour = 0;
     return messages
         .filter((message) => message && typeof message === "object")
-        .map((message, index) => ({ message, index, ts: Number(message.timestamp_ms) || 0 }))
+        .map((message, index) => {
+            neighbour = Number(message.timestamp_ms) || neighbour;
+            return { message, index, ts: neighbour };
+        })
         .sort((a, b) => a.ts - b.ts || a.index - b.index)
         .map(({ message }) => message);
 }
@@ -169,6 +175,47 @@ export function shareKindOf(link) {
     return "";
 }
 
+const ATTACHMENT_NOTE_RE = /^.{1,80} sent an attachment\.$/;
+const REACTED_RE = /^Reacted (\S+) to (?:your|a) message\s*$/;
+const CHAT_EVENT_RE = /^(?:.{1,80} )?(?:missed (?:a|your) (?:video chat|audio call|call|video call)|started (?:a|an) (?:video chat|audio call|call|video call)|(?:the )?(?:video chat|audio call|call|video call) ended)\b.{0,80}$/i;
+
+/** "2:05" for a call's length in seconds. */
+const callLength = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+const reactionKey = (emoji) => String(emoji || "").replace(/\uFE0F/g, "");
+
+/** Who reacted with what anywhere in the thread, as "name\nemoji". */
+function collectReactions(rawMessages) {
+    const seen = new Set();
+    rawMessages.forEach((raw) => (Array.isArray(raw?.reactions) ? raw.reactions : []).forEach((reaction) => {
+        if (typeof reaction?.actor !== "string" || typeof reaction?.reaction !== "string") return;
+        seen.add(`${fixMojibake(reaction.actor)}\n${reactionKey(fixMojibake(reaction.reaction))}`);
+    }));
+    return seen;
+}
+
+/**
+ * Records that report something happening rather than something said: unsent
+ * messages, calls, likes. Instagram writes these as ordinary messages; the
+ * viewer shows them as centred lines. Returns null for a real message.
+ */
+export function describeEvent(raw, sender, content) {
+    if (raw.is_unsent === true) return { kind: "unsent", text: `${sender} unsent a message` };
+
+    const seconds = Number(raw.call_duration);
+    if (raw.call_duration !== undefined && raw.call_duration !== null && Number.isFinite(seconds)) {
+        const what = content.replace(/\.$/, "") || (seconds > 0 ? `Call from ${sender}` : `Missed call from ${sender}`);
+        return { kind: "call", text: seconds > 0 ? `${what} · ${callLength(seconds)}` : what };
+    }
+    // A reaction on the line itself means people treated it as a message.
+    if (Array.isArray(raw.reactions) && raw.reactions.length) return null;
+    if (/^Liked a message$/.test(content)) return { kind: "like", text: `${sender} liked a message` };
+    const reaction = content.match(REACTED_RE);
+    if (reaction) return { kind: "reaction", reaction: reaction[1], text: `${sender} reacted ${reaction[1]} to a message` };
+    if (ATTACHMENT_NOTE_RE.test(content)) return { kind: "attachment", text: content };
+    if (CHAT_EVENT_RE.test(content)) return { kind: "call", text: content.replace(/\.$/, "") };
+    return null;
+}
+
 /** "10:42 PM" in the browser's locale. */
 export function formatTime(date) {
     return formatMessageTime(date.getTime(), igState.settings);
@@ -182,18 +229,38 @@ export function formatTime(date) {
 export function parseMessages(rawMessages) {
     if (!Array.isArray(rawMessages)) rawMessages = [];
     let lastDateStr = "";
+    let lastTs = 0;
     let idx = 0;
+    const reacted = collectReactions(rawMessages);
+
+    // Long threads have many messages a day; formatting a date is slow.
+    let labelDay = "";
+    let label = "";
+    const dayLabel = (ts, date) => {
+        const day = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+        if (day !== labelDay) {
+            labelDay = day;
+            label = formatDateLabel(ts, igState.settings);
+        }
+        return label;
+    };
+    const pushDateMarker = (dateStr, ts) => {
+        if (!ts || dateStr === lastDateStr) return;
+        igState.messages.push({ type: "date", id: `igd-${idx}`, content: dateStr, ts });
+        lastDateStr = dateStr;
+    };
 
     rawMessages.forEach((raw) => {
         if (!raw || typeof raw !== "object") return;
         const parsedTimestamp = Number(raw.timestamp_ms);
-        const ts = Number.isFinite(parsedTimestamp) && parsedTimestamp >= 0 ? parsedTimestamp : 0;
+        const ts = Number.isFinite(parsedTimestamp) && parsedTimestamp > 0 ? parsedTimestamp : lastTs;
+        lastTs = ts;
         const date = new Date(ts);
-        const dateStr = formatDateLabel(ts, igState.settings);
+        const dateStr = dayLabel(ts, date);
 
         const sender = fixMojibake(String(raw.sender_name || "Unknown"));
         const isMe = sender.toLowerCase() === igState.myName.toLowerCase();
-        const content = typeof raw.content === "string" && raw.content ? fixMojibake(raw.content) : "";
+        let content = typeof raw.content === "string" && raw.content ? fixMojibake(raw.content) : "";
         const shareLink = raw.share?.link || null;
         const shareText = raw.share?.share_text ? fixMojibake(raw.share.share_text) : null;
         const shareOwner = typeof raw.share?.original_content_owner === "string" && raw.share.original_content_owner.trim()
@@ -228,16 +295,27 @@ export function parseMessages(rawMessages) {
             if (uri) addMediaItem(uri, detectMediaType(baseName(uri), { stickers: false }).kind);
         });
 
+        // "X sent an attachment." only says what the card below it shows.
+        if ((shareLink || shareText || mediaItems.length) && ATTACHMENT_NOTE_RE.test(content.trim())) content = "";
+
+        const event = shareLink || shareText || mediaItems.length ? null : describeEvent(raw, sender, content.trim());
+        if (event) {
+            const repeats = event.reaction && reacted.has(`${sender}\n${reactionKey(event.reaction)}`);
+            if (!repeats) {
+                pushDateMarker(dateStr, ts);
+                igState.messages.push({ type: "system", id: `igs-${idx}`, ts, kind: event.kind, content: event.text });
+            }
+            idx++;
+            return;
+        }
+
         // Skip truly empty/unsupported messages (no text, media, share, or reactions)
         if (!content.trim() && !mediaItems.length && !shareLink && !shareText && !reactions.length) {
             idx++;
             return;
         }
 
-        if (dateStr !== lastDateStr) {
-            igState.messages.push({ type: "date", id: `igd-${idx}`, content: dateStr, ts });
-            lastDateStr = dateStr;
-        }
+        pushDateMarker(dateStr, ts);
 
         igState.senderStats[sender] = (igState.senderStats[sender] || 0) + 1;
         igState.hourlyStats[date.getHours()] += 1;

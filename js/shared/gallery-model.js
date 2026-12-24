@@ -16,8 +16,8 @@
  * when it was sent (WhatsApp messages carry only a time of day).
  * ============================================================================
  */
-import { detectMediaType } from "./media-types.js?v=1.10.1";
-import { extractLinks, safeHttpUrl } from "./text.js?v=1.10.1";
+import { detectMediaType } from "./media-types.js?v=1.11.0";
+import { extractLinks, safeHttpUrl } from "./text.js?v=1.11.0";
 
 /** What a WhatsApp ".txt" export writes for every attachment it left out. */
 export const OMITTED_MEDIA_NAME = "Media omitted";
@@ -83,7 +83,7 @@ export function collectGallery(messages) {
             const kind = attachmentKindOf(attachment);
             const tab = TAB_FOR_KIND[kind];
             if (attachment.status !== "available") {
-                if (attachment.name === OMITTED_MEDIA_NAME) omitted += 1;
+                if (attachment.omitted || attachment.name === OMITTED_MEDIA_NAME) omitted += 1;
                 else if (tab) missing[tab] += 1;
                 continue;
             }

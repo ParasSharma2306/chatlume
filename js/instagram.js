@@ -19,33 +19,36 @@
  * All processing is client-side; nothing is uploaded.
  * ============================================================================
  */
-import { $ } from "./shared/dom.js?v=1.10.1";
-import { COMPAT_LIMIT_MESSAGE, exceedsCompatLimit, showCompatBannerIfNeeded } from "./shared/compat.js?v=1.10.1";
-import { assignFileToInput, setupDropTarget, setupGlobalDropZone } from "./shared/drop-zone.js?v=1.10.1";
-import { overlayOf, popOverlayState } from "./shared/history.js?v=1.10.1";
-import { runSplashLoader } from "./shared/splash.js?v=1.10.1";
-import { createThemeController } from "./shared/theme.js?v=1.10.1";
-import { igState } from "./instagram/state.js?v=1.10.1";
-import { closeMediaModal, handleMessageListClick } from "./instagram/media.js?v=1.10.1";
-import { handleViewportScroll, jumpToBottom, renderChatList } from "./instagram/render.js?v=1.10.1";
-import { handleSearchInput, handleSearchKeydown, handleSearchShortcut, isSearchOpen, navSearch, runSearch, toggleSearch } from "./instagram/search.js?v=1.10.1";
-import { reflectSelectedFile } from "./instagram/file-picker.js?v=1.10.1";
-import { applyDateJump, closeDateSheet, openDateSheet } from "./instagram/date-jump.js?v=1.10.1";
-import { closeInstagramWrapped, downloadInstagramWrapped, openInstagramWrapped } from "./instagram/wrapped.js?v=1.10.1";
-import { cancelInstagramCopy, deleteAllInstagramImports, handleInstagramStorageClick, handleInstagramStorageSetting, initInstagramPersistence } from "./instagram/persistence.js?v=1.10.1";
-import { DEFAULT_IG_SETTINGS } from "./instagram/format.js?v=1.10.1";
-import { readInstagramSettings, writeInstagramSettings } from "./instagram/settings.js?v=1.10.1";
-import { applySenderSelection, closeActiveThread, initViewer, loadThread, setThreadOwner } from "./instagram/session.js?v=1.10.1";
-import { showOpenThread, showThreadSelector, syncBackButtons } from "./instagram/threads.js?v=1.10.1";
-import { syncAnonymizeControls } from "./instagram/anonymize.js?v=1.10.1";
-import { onAnonymizeChange, toggleAnonymize } from "./instagram/anonymize-toggle.js?v=1.10.1";
-import { gallery } from "./instagram/gallery.js?v=1.10.1";
-import { closeReactionPopover, handleReactionClick, isReactionPopoverOpen } from "./instagram/reactions.js?v=1.10.1";
+import { $ } from "./shared/dom.js?v=1.11.0";
+import { setupInstallButton } from "./shared/install-button.js?v=1.11.0";
+import { COMPAT_LIMIT_MESSAGE, exceedsCompatLimit, showCompatBannerIfNeeded } from "./shared/compat.js?v=1.11.0";
+import { assignFileToInput, setupDropTarget, setupGlobalDropZone } from "./shared/drop-zone.js?v=1.11.0";
+import { overlayOf, popOverlayState } from "./shared/history.js?v=1.11.0";
+import { runSplashLoader } from "./shared/splash.js?v=1.11.0";
+import { createThemeController } from "./shared/theme.js?v=1.11.0";
+import { igState } from "./instagram/state.js?v=1.11.0";
+import { closeMediaModal, handleMessageListClick, voice } from "./instagram/media.js?v=1.11.0";
+import { handleViewportScroll, jumpToBottom, renderChatList, toggleMessageTime } from "./instagram/render.js?v=1.11.0";
+import { handleSearchInput, handleSearchKeydown, handleSearchShortcut, isSearchOpen, navSearch, resultsList, runSearch, toggleSearch } from "./instagram/search.js?v=1.11.0";
+import { reflectSelectedFile } from "./instagram/file-picker.js?v=1.11.0";
+import { applyDateJump, closeDateSheet, openDateSheet } from "./instagram/date-jump.js?v=1.11.0";
+import { closeInstagramWrapped, downloadInstagramWrapped, openInstagramWrapped } from "./instagram/wrapped.js?v=1.11.0";
+import { cancelInstagramCopy, deleteAllInstagramImports, handleInstagramStorageClick, handleInstagramStorageSetting, initInstagramPersistence } from "./instagram/persistence.js?v=1.11.0";
+import { DEFAULT_IG_SETTINGS } from "./instagram/format.js?v=1.11.0";
+import { readInstagramSettings, writeInstagramSettings } from "./instagram/settings.js?v=1.11.0";
+import { applySenderSelection, closeActiveThread, initViewer, loadThread, setThreadOwner } from "./instagram/session.js?v=1.11.0";
+import { showOpenThread, showThreadSelector, syncBackButtons } from "./instagram/threads.js?v=1.11.0";
+import { syncAnonymizeControls } from "./instagram/anonymize.js?v=1.11.0";
+import { onAnonymizeChange, toggleAnonymize } from "./instagram/anonymize-toggle.js?v=1.11.0";
+import { gallery } from "./instagram/gallery.js?v=1.11.0";
+import { refreshInsights, renderInsights } from "./instagram/insights.js?v=1.11.0";
+import { closeReactionPopover, handleReactionClick, isReactionPopoverOpen } from "./instagram/reactions.js?v=1.11.0";
 import {
     closeAllDrawers,
     closeMenu,
     dismissDrawer,
     handleDocumentClick,
+    initDrawers,
     isMobileLayout,
     openDrawer,
     resolveConfirmSheet,
@@ -53,9 +56,9 @@ import {
     showToast,
     toggleMenu,
     toggleSidebar
-} from "./instagram/ui.js?v=1.10.1";
+} from "./instagram/ui.js?v=1.11.0";
 
-const IG_APP_VERSION = "1.10.1";
+const IG_APP_VERSION = "1.11.0";
 
 const theme = createThemeController({ iconSelector: "#ig-theme-toggle i" });
 
@@ -66,6 +69,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     igState.settings = readInstagramSettings();
     syncInstagramSettingsControls();
     bindUI();
+    initDrawers();
     syncAnonymizeControls();
     document.querySelectorAll("[data-app-version]").forEach((el) => { el.textContent = `v${IG_APP_VERSION}`; });
     runSplashLoader();
@@ -123,6 +127,7 @@ function bindUI() {
     $("ig-search-close")?.addEventListener("click", toggleSearch);
     $("ig-live-search")?.addEventListener("input", handleSearchInput);
     $("ig-live-search")?.addEventListener("keydown", handleSearchKeydown);
+    resultsList.bind();
     $("ig-search-up")?.addEventListener("click", () => navSearch("up"));
     $("ig-search-down")?.addEventListener("click", () => navSearch("down"));
     $("ig-gallery-action")?.addEventListener("click", () => {
@@ -137,7 +142,10 @@ function bindUI() {
         openDateSheet();
     });
     document.addEventListener("chatlume:show-chat", () => gallery.dismiss({ restoreFocus: false }));
+    setupInstallButton();
     onAnonymizeChange(() => gallery.refresh());
+    onAnonymizeChange(refreshInsights);
+    document.addEventListener("chatlume:chat-changed", refreshInsights);
     // The list re-renders (and the pill with it); the names in it change too.
     onAnonymizeChange(() => closeReactionPopover());
     $("ig-anonymize-toggle")?.addEventListener("click", () => toggleAnonymize());
@@ -242,7 +250,10 @@ function bindUI() {
     });
 
     // Drawers
-    $("ig-open-stats")?.addEventListener("click", () => openDrawer("ig-stats"));
+    $("ig-open-stats")?.addEventListener("click", () => {
+        renderInsights();
+        openDrawer("ig-stats");
+    });
     $("ig-close-stats")?.addEventListener("click", () => dismissDrawer("ig-stats"));
 
     // Message list
@@ -251,7 +262,9 @@ function bindUI() {
     $("ig-message-list")?.addEventListener("click", (event) => {
         if (handleReactionClick(event)) return;
         handleMessageListClick(event);
+        toggleMessageTime(event);
     });
+    voice.bind();
 
     document.addEventListener("keydown", handleGlobalKeydown);
 }
@@ -345,8 +358,8 @@ function setupFileIntake() {
             event.target.value = "";
             return;
         }
-        if (!/\.zip$/i.test(file.name)) {
-            showToast("Please choose a .zip Instagram export", "error");
+        if (!/\.(zip|json)$/i.test(file.name)) {
+            showToast("Please choose the .zip Instagram sent you, or a message_1.json from inside it", "error");
             event.target.value = "";
             return;
         }
@@ -366,8 +379,8 @@ function handleDroppedFile(file) {
         showToast("Instagram exports are .zip (JSON format) — .txt is WhatsApp only", "error");
         return;
     }
-    if (!name.endsWith(".zip")) {
-        showToast("Please drop a .zip Instagram export", "error");
+    if (!/\.(zip|json)$/.test(name)) {
+        showToast("Please drop the .zip Instagram sent you, or a message_1.json from inside it", "error");
         return;
     }
     if (exceedsCompatLimit(file)) {

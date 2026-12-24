@@ -8,10 +8,13 @@
  * result list, the pointer and the toolbar.
  * ============================================================================
  */
-import { $, isTypingTarget } from "../shared/dom.js?v=1.10.1";
-import { MAX_RENDERED_ITEMS, SEARCH_DEBOUNCE_MS, state } from "./state.js?v=1.10.1";
-import { renderChatList, syncFocusedSearchResult } from "./render.js?v=1.10.1";
-import { display } from "./anonymize.js?v=1.10.1";
+import { $, isTypingTarget } from "../shared/dom.js?v=1.11.0";
+import { foldText, searchableText } from "../shared/text.js?v=1.11.0";
+import { MAX_RENDERED_ITEMS, SEARCH_DEBOUNCE_MS, state } from "./state.js?v=1.11.0";
+import { renderChatList, syncFocusedSearchResult } from "./render.js?v=1.11.0";
+import { createResultsList } from "../shared/search-results.js?v=1.11.0";
+import { display } from "./anonymize.js?v=1.11.0";
+import { formatDateLabel } from "./format.js?v=1.11.0";
 
 /**
  * The text a message is matched against — what is on screen, so in Anonymize
@@ -20,9 +23,40 @@ import { display } from "./anonymize.js?v=1.10.1";
 function getSearchableText(entry) {
     // Defensive: one message without mediaItems would otherwise throw and take
     // down search for the whole chat.
-    const mediaNames = (entry.mediaItems || []).map((item) => display.fileName(item.name)).join(" ");
-    return `${display.name(entry.sender || "")} ${display.text(entry.text || "")} ${mediaNames}`.toLowerCase();
+    const mediaNames = (entry.mediaItems || []).map((item) => display.fileName(item.name));
+    return searchableText([display.name(entry.sender || ""), display.text(entry.text || ""), ...mediaNames]);
 }
+
+/** Each result with the day it was sent, which only the date markers above it know. */
+function describeResults(ids) {
+    const wanted = new Set(ids);
+    const found = new Map();
+    let day = "";
+    for (const entry of state.filteredMessages) {
+        if (entry.type === "date") day = entry.rawDate || entry.content;
+        else if (wanted.has(entry.id)) {
+            found.set(entry.id, {
+                sender: display.name(entry.sender),
+                when: day ? formatDateLabel(day) : "",
+                text: display.text(entry.text || "") || entry.mediaItems.map((item) => display.fileName(item.name)).join(", ")
+            });
+            if (found.size === wanted.size) break;
+        }
+    }
+    return ids.map((id) => found.get(id));
+}
+
+export const resultsList = createResultsList({
+    panelId: "search-results",
+    toggleId: "search-list-toggle",
+    read: () => ({ ids: state.searchResults, pointer: state.searchPointer, query: $("live-search")?.value || "" }),
+    describe: describeResults,
+    onPick(index) {
+        state.searchPointer = index;
+        updateSearchCounter();
+        jumpToMessage(state.searchResults[index]);
+    }
+});
 
 /** Opens or closes the search toolbar; closing clears the query and results. */
 export function toggleSearch() {
@@ -61,7 +95,7 @@ export function handleSearch(query) {
     // debounced input, or its older query can overwrite these results later.
     window.clearTimeout(state.searchTimer);
     state.searchTimer = null;
-    const normalized = query.trim().toLowerCase();
+    const normalized = foldText(query.trim());
 
     if (!normalized) {
         state.searchResults = [];
@@ -120,6 +154,7 @@ export function navSearch(direction) {
 }
 
 export function updateSearchCounter(fallback = "") {
+    resultsList.sync();
     const counter = $("search-counter");
     if (!counter) return;
 

@@ -8,16 +8,21 @@
  * tests/shared.test.mjs. Callers must escape first (see dom.js).
  * ============================================================================
  */
-import { escapeHtml, escapeRegExp } from "./dom.js?v=1.10.1";
+import { escapeHtml } from "./dom.js?v=1.11.0";
 
 export const URL_PATTERN = /(https?:\/\/[^\s<]+)/gi;
 
 /** Up to two initials for an avatar circle. */
 export function initialsFor(name) {
-    const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return "?";
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    const words = (text) => text.split(/\s+/).map((word) => word.replace(/^[^\p{L}\p{N}]+/u, "")).filter(Boolean);
+    const full = String(name || "").trim();
+    // "Trip (2019)" is a T, not a "T(".
+    let parts = words(full.replace(/\([^)]*\)/g, " "));
+    if (!parts.length) parts = words(full);
+    // A name written only in emoji or symbols: show its first one whole.
+    if (!parts.length) return [...full][0] || "?";
+    if (parts.length === 1) return [...parts[0]].slice(0, 2).join("").toUpperCase();
+    return ([...parts[0]][0] + [...parts[parts.length - 1]][0]).toUpperCase();
 }
 
 /**
@@ -216,16 +221,76 @@ export function hostOf(url) {
 }
 
 /**
- * Wraps `query` matches in <span class="hl">, touching text nodes only.
- * Running the query over the whole string would inject <span> into href or
- * class attributes for common queries like "a", "http" or "class".
+ * Text as search compares it: lower-case, without accents ("Café" is found by
+ * "cafe") or Arabic vowel marks. Marks that carry meaning, such as Devanagari
+ * vowel signs, are kept.
+ */
+export function foldText(value) {
+    const text = String(value ?? "");
+    // Most messages are plain ASCII; normalising them would only cost time.
+    // eslint-disable-next-line no-control-regex
+    if (/^[\x00-\x7f]*$/.test(text)) return text.toLowerCase();
+    return text.normalize("NFD").replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g, "").toLowerCase().normalize("NFC");
+}
+
+/**
+ * What a message can be found by: its visible strings, folded. One per line, so
+ * a match can't run from the end of a name into the start of the text. Text
+ * is there with and without formatting marks: "*really* good" is found by
+ * "really good", which is what is on screen, and by what was typed.
+ */
+export function searchableText(strings) {
+    return strings.filter(Boolean).flatMap((value) => {
+        const plain = value.replace(/[*_~`]/g, "");
+        return plain === value ? [value] : [value, plain];
+    }).map(foldText).join("\n");
+}
+
+const RTL_LETTER = /[\u0590-\u05FF\u0600-\u06FF\u0700-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/;
+
+/** Whether the first letter of `text` belongs to a right-to-left script. */
+export function startsRtl(text) {
+    const first = String(text || "").match(/\p{L}/u);
+    return Boolean(first && RTL_LETTER.test(first[0]));
+}
+
+const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&#96;": "`" };
+
+/**
+ * Wraps `query` matches in <span class="hl">, touching text nodes only:
+ * running the query over the whole string would inject <span> into href or
+ * class attributes for common queries like "a", "http" or "class". Matches
+ * the way search does (see foldText); an entity such as "&amp;" is one
+ * character, so searching "amp" never splits it.
  */
 export function highlightOutsideTags(html, query) {
-    // The text is HTML-escaped, so the query must be too ("<3", "&"), and an
-    // entity is consumed whole: searching "amp" must not split "&amp;".
-    const regex = new RegExp(`(${escapeRegExp(escapeHtml(query))})|&(?:amp|lt|gt|quot|#39|#96);`, "gi");
-    return html.replace(/(<[^>]+>)|([^<]+)/g, (_, tag, text) => {
-        if (tag) return tag;
-        return text.replace(regex, (whole, hit) => (hit ? `<span class="hl">${hit}</span>` : whole));
+    const wanted = foldText(String(query || "").trim());
+    if (!wanted) return html;
+    return html.replace(/(<[^>]+>)|([^<]+)/g, (_, tag, text) => tag || highlightText(text, wanted));
+}
+
+function highlightText(text, wanted) {
+    // Base letter + its combining marks stay together as one unit.
+    const units = text.match(/&(?:amp|lt|gt|quot|#39|#96);|[\s\S][\u0300-\u036f\u064b-\u065f\u0670]*/g) || [];
+    let folded = "";
+    const unitAt = []; // folded offset → index into units
+    units.forEach((unit, index) => {
+        const piece = foldText(ENTITIES[unit] ?? unit);
+        for (let i = 0; i < piece.length; i += 1) unitAt.push(index);
+        folded += piece;
     });
+
+    let out = "";
+    let done = 0;
+    let from = folded.indexOf(wanted);
+    while (from !== -1) {
+        const first = unitAt[from];
+        const last = unitAt[from + wanted.length - 1];
+        if (first >= done) {
+            out += units.slice(done, first).join("") + `<span class="hl">${units.slice(first, last + 1).join("")}</span>`;
+            done = last + 1;
+        }
+        from = folded.indexOf(wanted, from + wanted.length);
+    }
+    return done ? out + units.slice(done).join("") : text;
 }

@@ -1,0 +1,44 @@
+/* 10 February 2027 and the year after it. Loaded by js/anniversary.js and
+   js/second-year.js on those days only. */
+.candle { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #06090b; color: #f6ead0; animation: candle-dusk 0.9s ease both; transition: opacity calc(var(--leave, 1.6s) * 0.56) ease calc(var(--leave, 1.6s) * 0.44); }
+.candle::backdrop { background: transparent; }
+.candle.is-out { opacity: 0; }
+.candle canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.candle-words { position: absolute; top: 60%; left: 50%; width: min(460px, 100% - 40px); text-align: center; transform: translateX(-50%); animation: candle-words 1s ease var(--words-at, 0s) both; transition: opacity 0.3s ease; }
+.candle.is-out .candle-words { opacity: 0; animation: none; }
+.candle h2 { color: #ffd479; font-family: var(--font-display); font-size: clamp(28px, 5vw, 44px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+.candle p { margin-top: 10px; color: #cfc3a6; font-size: 15.5px; line-height: 1.55; text-wrap: balance; }
+.candle .candle-span { color: #f6ead0; font-variant-numeric: tabular-nums; }
+.candle button { min-height: 46px; margin-top: 22px; padding: 0 22px; border: 1px solid rgba(255, 212, 121, 0.45); border-radius: 23px; background: transparent; color: #ffd479; font: 600 15px var(--font-family); cursor: pointer; }
+.candle button:hover { background: rgba(255, 212, 121, 0.12); }
+.candle button:focus-visible { outline: 2px solid #ffd479; outline-offset: 3px; }
+
+.candle-again { display: grid; place-items: center; width: 40px; height: 40px; margin: 0 auto 0 -10px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.candle-again svg { width: 15px; height: 20px; filter: drop-shadow(0 0 7px rgba(255, 180, 70, 0.75)); transform-origin: 50% 100%; animation: candle-flicker 1.7s ease-in-out infinite; }
+.candle-again:focus-visible { outline: 2px solid var(--lume-ink); outline-offset: -2px; }
+
+/* The second year's light sits on the full stop. It takes no room in the line,
+   so the text wraps as it always did; the button's ::after is what you tap. */
+.year-light { position: relative; display: inline-block; width: 0; height: 0.7em; margin: 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.year-light::before { content: ""; position: absolute; bottom: -1px; left: -0.27em; width: 5px; height: 5px; border-radius: 50%; background: #ffc552; box-shadow: 0 0 5px 1px rgba(255, 190, 80, 0.75), 0 0 14px 3px rgba(255, 180, 70, 0.4); animation: year-light 3.4s ease-in-out infinite; }
+.year-light::after { content: ""; position: absolute; bottom: -14px; left: calc(-0.27em - 14px); width: 33px; height: 33px; border-radius: 50%; }
+.light-theme .year-light::before { background: #d98200; box-shadow: 0 0 5px 1px rgba(240, 160, 30, 0.6), 0 0 14px 3px rgba(255, 180, 70, 0.45); }
+.year-light:focus { outline: none; }
+.year-light:focus-visible::after { outline: 2px solid var(--lume-ink); }
+
+@keyframes year-light { 50% { opacity: 0.55; } }
+@keyframes candle-dusk { from { opacity: 0; } }
+@keyframes candle-words { from { opacity: 0; } }
+@keyframes candle-flicker {
+    0%, 100% { transform: scale(1) skewX(0deg); }
+    30% { transform: scale(0.94, 1.07) skewX(2deg); }
+    60% { transform: scale(1.04, 0.95) skewX(-2.5deg); }
+}
+
+@media (max-height: 480px) {
+    .candle p:not(.candle-span) { display: none; }
+    .candle button { margin-top: 12px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .candle, .candle-words, .candle-again svg, .year-light::before { animation: none; transition: none; }
+}

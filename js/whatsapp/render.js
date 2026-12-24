@@ -7,32 +7,35 @@
  * Also produces the normalised message list the HTML export consumes.
  * ============================================================================
  */
-import { $, escapeAttribute, escapeHtml } from "../shared/dom.js?v=1.10.1";
-import { colorForName } from "../shared/colors.js?v=1.10.1";
-import { formatBytes, labelForMediaKind } from "../shared/media-types.js?v=1.10.1";
-import { buildMaskedRichText, buildRichText, highlightOutsideTags, maskTextForSharing } from "../shared/text.js?v=1.10.1";
-import { releaseOffscreenMediaUrls } from "../shared/media-urls.js?v=1.10.1";
+import { $, escapeAttribute, escapeHtml } from "../shared/dom.js?v=1.11.0";
+import { colorForName, senderColorStyle } from "../shared/colors.js?v=1.11.0";
+import { formatBytes, labelForMediaKind } from "../shared/media-types.js?v=1.11.0";
+import { buildMaskedRichText, buildRichText, highlightOutsideTags, maskTextForSharing, startsRtl } from "../shared/text.js?v=1.11.0";
+import { releaseOffscreenMediaUrls } from "../shared/media-urls.js?v=1.11.0";
 import {
     clampRenderRange,
     createBottomPin,
     paginateOnScroll,
     syncScrollLatestButton,
     tailRange
-} from "../shared/virtual-list.js?v=1.10.1";
-import { BATCH_SIZE, MAX_RENDERED_ITEMS, state } from "./state.js?v=1.10.1";
-import { formatDateLabel, formatMessageTime } from "./format.js?v=1.10.1";
-import { lazyMedia } from "./media.js?v=1.10.1";
-import { display } from "./anonymize.js?v=1.10.1";
-import { closeMenu } from "./ui.js?v=1.10.1";
+} from "../shared/virtual-list.js?v=1.11.0";
+import { BATCH_SIZE, MAX_RENDERED_ITEMS, state } from "./state.js?v=1.11.0";
+import { formatDateLabel, formatMessageTime } from "./format.js?v=1.11.0";
+import { lazyMedia, voice } from "./media.js?v=1.11.0";
+import { parseCall, parseLocation, parsePoll } from "./message-kind.js?v=1.11.0";
+import { renderVoiceNote } from "../shared/voice-note.js?v=1.11.0";
+import { display } from "./anonymize.js?v=1.11.0";
+import { closeMenu } from "./ui.js?v=1.11.0";
 
 /** Colour for a sender's name label, stable for the life of the chat. */
 export const getColor = (name) => colorForName(name, state.colorMap);
 
-/** WhatsApp writes calls as bare lines; "null" is how some exports mark a missed one. */
-const CALL_PATTERN = /^(Missed voice call|Missed video call|Voice call|Video call|null)$/i;
-
-/** Decorative bar heights for the voice-note waveform. */
-const WAVEFORM_BARS = [30, 50, 70, 45, 80, 60, 35, 90, 55, 75, 40, 85, 65, 50, 70, 45, 80, 35, 65, 90, 50, 40, 75, 60, 85, 45, 70, 55, 80, 40];
+/**
+ * Android writes a bare "null" for things its export can't express (view-once
+ * media among them), so it can't be named any more precisely than this.
+ */
+const NOT_EXPORTED = "Not included in the export";
+const isNotExported = (text) => text === "null";
 
 // ── Main render ─────────────────────────────────────────────────────────────
 
@@ -58,7 +61,7 @@ export function renderChatList() {
         }
 
         if (item.type === "system") {
-            html += `<div class="system-msg" id="${item.id}">${linkifyAndHighlight(item.content)}</div>`;
+            html += `<div class="system-msg" id="${item.id}" dir="auto">${linkifyAndHighlight(item.content)}</div>`;
             lastSender = null;
             continue;
         }
@@ -69,6 +72,7 @@ export function renderChatList() {
 
     list.innerHTML = html;
     syncFocusedSearchResult();
+    voice.sync();
     lazyMedia.hydrate();
     syncScrollLatest();
 }
@@ -79,14 +83,13 @@ function renderMessageRow(item, isFirst) {
     const flashClass = item.id === state.flashMessageId ? "msg-flash" : "";
     const rowClass = `msg-row ${item.isMe ? "sent" : "received"} ${isFirst ? "tail" : ""} ${tailClass} ${flashClass}`.replace(/\s+/g, " ").trim();
     const senderHtml = state.settings.showSenderNames && !item.isMe && isFirst
-        ? `<div class="sender" style="color:${getColor(item.sender)}">${escapeHtml(display.name(item.sender))}</div>`
+        ? `<div class="sender" dir="auto" style="${senderColorStyle(getColor(item.sender))}">${highlightPlain(display.name(item.sender))}</div>`
         : "";
 
     let textHtml = "";
     if (item.text) {
-        textHtml = CALL_PATTERN.test(item.text)
-            ? renderCallCard(item.text)
-            : `<div class="msg-text ${item.mediaItems.length ? "" : "has-meta"}">${renderMessageText(item.text)}</div>`;
+        textHtml = renderSpecialText(item)
+            || `<div class="msg-text${item.mediaItems.length ? "" : " has-meta"}${startsRtl(item.text) ? " is-rtl" : ""}" dir="auto">${renderMessageText(item.text)}</div>`;
     }
     const mediaHtml = item.mediaItems.length ? renderMediaStack(item.mediaItems) : "";
     const readTick = item.isMe && state.settings.showReadTicks ? '<i class="ph-bold ph-checks" style="color:#53bdeb"></i>' : "";
@@ -98,7 +101,7 @@ function renderMessageRow(item, isFirst) {
                 ${textHtml}
                 ${mediaHtml}
                 <div class="meta">
-                    <span>${escapeHtml(formatMessageTime(item.rawTime || item.time))}</span>
+                    ${item.edited ? "<span>Edited</span>" : ""}<span>${escapeHtml(formatMessageTime(item.rawTime || item.time))}</span>
                     ${readTick}
                 </div>
             </div>
@@ -106,15 +109,51 @@ function renderMessageRow(item, isFirst) {
     `;
 }
 
-function renderCallCard(text) {
-    const isVideo = text.toLowerCase().includes("video");
-    const isMissed = text.toLowerCase().includes("missed") || text === "null";
-    const callIcon = isVideo ? "ph-video-camera" : "ph-phone";
-    const callColor = isMissed ? "var(--danger)" : "var(--primary)";
-    const callText = text === "null" ? "Missed call" : text;
+/** Calls, polls, places and deleted messages, or "" for ordinary text. */
+function renderSpecialText(item) {
+    const { text } = item;
+    if (item.deleted) return renderNote("ph-prohibit", renderMessageText(text));
+    if (isNotExported(text)) return renderNote("ph-eye-slash", NOT_EXPORTED);
 
+    const call = parseCall(text);
+    if (call) return renderCallCard(call);
+
+    const poll = parsePoll(text);
+    if (poll) return renderPoll(poll);
+
+    const place = parseLocation(text);
+    // In Anonymize mode a pin on a map says where someone was.
+    if (place && !display.isOn()) return renderLocation(place);
+    return "";
+}
+
+/** A muted line about a message that has nothing left to read. */
+const renderNote = (icon, html) => `<div class="msg-text msg-note has-meta"><i class="ph ${icon}" aria-hidden="true"></i> ${html}</div>`;
+
+function renderCallCard({ video, missed, label, detail }) {
     return `
-        <div class="msg-text call-card has-meta"><i class="ph-fill ${callIcon}" style="color: ${callColor}"></i><span>${escapeHtml(callText)}</span></div>`;
+        <div class="msg-text call-card has-meta"><i class="ph-fill ${video ? "ph-video-camera" : "ph-phone"}${missed ? " is-missed" : ""}" aria-hidden="true"></i><span>${escapeHtml(label)}${detail ? `<small>${escapeHtml(detail)}</small>` : ""}</span></div>`;
+}
+
+function renderPoll({ question, options, votes }) {
+    const top = Math.max(...options.map((option) => option.votes));
+    const rows = options.map((option) => {
+        const share = votes ? Math.round((option.votes / votes) * 100) : 0;
+        return `<li class="${option.votes && option.votes === top ? "is-top" : ""}">
+            <span class="poll-option" dir="auto">${renderMessageText(option.text)}</span>
+            <span class="poll-votes">${option.votes.toLocaleString()} ${option.votes === 1 ? "vote" : "votes"}</span>
+            <span class="poll-bar" aria-hidden="true"><span style="width:${share}%"></span></span>
+        </li>`;
+    }).join("");
+    return `<div class="poll-card has-meta"><strong dir="auto">${renderMessageText(question || "Poll")}</strong><ul>${rows}</ul></div>`;
+}
+
+function renderLocation({ url, latitude, longitude, live }) {
+    return `<a class="location-card" href="${escapeAttribute(url)}" target="_blank" rel="noopener noreferrer">
+        <i class="ph-fill ph-map-pin" aria-hidden="true"></i>
+        <span><strong>${live ? "Live location" : "Location"}</strong><small>${escapeHtml(`${latitude}, ${longitude}`)}</small></span>
+        <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
+    </a>`;
 }
 
 // ── Text ────────────────────────────────────────────────────────────────────
@@ -130,12 +169,12 @@ export function renderMessageText(text) {
         return linkifyAndHighlight(text);
     }
 
-    const query = currentSearchQuery();
-    let escaped = escapeHtml(display.text(text || ""));
-    if (query) {
-        escaped = highlightOutsideTags(escaped, query);
-    }
-    return escaped;
+    return highlightPlain(display.text(text || ""));
+}
+
+/** Escaped text (a name, a file name) with the search highlighted. */
+function highlightPlain(text) {
+    return highlightOutsideTags(escapeHtml(text), currentSearchQuery());
 }
 
 /**
@@ -169,17 +208,8 @@ function renderMediaStack(mediaItems) {
 function renderMediaItem(item) {
     const name = display.fileName(item.name);
     if (item.status === "missing") {
-        return `
-            <div class="media-missing">
-                <div class="media-missing-head">
-                    <i class="ph-fill ph-warning-circle"></i>
-                    <div>
-                        <strong>${escapeHtml(name || "Missing attachment")}</strong>
-                        <span>Attachment referenced in chat but not present in the export.</span>
-                    </div>
-                </div>
-            </div>
-        `;
+        const what = item.omitted ? `${name === "Media omitted" ? "Media" : name} not included` : name || "Missing attachment";
+        return `<div class="media-missing"><i class="ph ph-paperclip" aria-hidden="true"></i><span><strong dir="auto">${highlightPlain(what)}</strong>${item.omitted ? "" : "<small>Not in this export</small>"}</span></div>`;
     }
 
     const media = state.mediaStore.get(item.id);
@@ -208,17 +238,7 @@ function renderMediaItem(item) {
     }
 
     if (item.kind === "audio") {
-        const waveHtml = WAVEFORM_BARS.map((height) => `<span style="height:${height}%"></span>`).join("");
-        return `
-            <div class="media-audio">
-                <div class="voice-note-row">
-                    <i class="ph-fill ph-microphone voice-mic-icon"></i>
-                    <div class="voice-waveform">${waveHtml}</div>
-                    <span class="voice-duration" data-media-id="${item.id}">–:––</span>
-                </div>
-                <audio controls preload="metadata" data-lazy-media="${item.id}" data-media-id="${item.id}"></audio>
-            </div>
-        `;
+        return renderVoiceNote(item, { media, name });
     }
 
     return `
@@ -226,7 +246,7 @@ function renderMediaItem(item) {
             <div class="media-doc-head">
                 <i class="ph-fill ph-file"></i>
                 <div>
-                    <strong>${escapeHtml(name)}</strong>
+                    <strong>${highlightPlain(name)}</strong>
                     <span>${labelForMediaKind(item.kind)}${item.size ? ` • ${formatBytes(item.size)}` : ""}</span>
                 </div>
             </div>
@@ -262,7 +282,9 @@ export function collectExportMessages() {
             time: formatMessageTime(item.rawTime || item.time),
             isMe: item.isMe,
             color: getColor(item.sender),
-            text: item.text === "null" ? "Missed call" : exportText(item.text),
+            text: isNotExported(item.text) ? NOT_EXPORTED : exportText(item.text),
+            note: Boolean(item.deleted) || isNotExported(item.text),
+            edited: Boolean(item.edited),
             media: (item.mediaItems || []).map((media) => ({ id: media.id, kind: media.kind, name: display.fileName(media.name) }))
         };
     });

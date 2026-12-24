@@ -8,30 +8,33 @@
  * the empty viewer.
  * ============================================================================
  */
-import { exportChatAsHTML } from "../export.js?v=1.10.1";
-import { showSponsorPrompt } from "../support.js?v=1.10.1";
-import { $, nextFrame, wait } from "../shared/dom.js?v=1.10.1";
-import { exceedsCompatLimit, fileTooLargeMessage } from "../shared/compat.js?v=1.10.1";
-import { inferOwner, renderIdentitySelect } from "../shared/identity.js?v=1.10.1";
-import { initialsFor } from "../shared/text.js?v=1.10.1";
-import { loadZip } from "../shared/zip.js?v=1.10.1";
-import { baseName } from "../shared/media-types.js?v=1.10.1";
-import { clearSelectedFile } from "./file-picker.js?v=1.10.1";
-import { ISSUES_URL, state } from "./state.js?v=1.10.1";
-import { display, shownTitle, syncAnonymizeControls } from "./anonymize.js?v=1.10.1";
-import { buildMediaStore, cleanupMediaStore, closeMediaModal, lazyMedia } from "./media.js?v=1.10.1";
-import { gallery } from "./gallery.js?v=1.10.1";
-import { isMeSender, parseChatData, parseChatDataFromEntry } from "./parser.js?v=1.10.1";
-import { getChatSenders, populateSenderFilter, resetSenderFilterUI } from "./filter.js?v=1.10.1";
+import { exportChatAsHTML } from "../export.js?v=1.11.0";
+import { exportChatAsMarkdown } from "../export-markdown.js?v=1.11.0";
+import { showSponsorPrompt } from "../support.js?v=1.11.0";
+import { $, nextFrame, wait } from "../shared/dom.js?v=1.11.0";
+import { exceedsCompatLimit, fileTooLargeMessage } from "../shared/compat.js?v=1.11.0";
+import { inferOwner, renderIdentitySelect } from "../shared/identity.js?v=1.11.0";
+import { initialsFor } from "../shared/text.js?v=1.11.0";
+import { loadZip } from "../shared/zip.js?v=1.11.0";
+import { baseName } from "../shared/media-types.js?v=1.11.0";
+import { createSampleExport, SAMPLE_OWNER } from "./sample.js?v=1.11.0";
+import { findChatEntry } from "./chat-entry.js?v=1.11.0";
+import { clearSelectedFile } from "./file-picker.js?v=1.11.0";
+import { ISSUES_URL, state } from "./state.js?v=1.11.0";
+import { display, shownTitle, syncAnonymizeControls } from "./anonymize.js?v=1.11.0";
+import { buildMediaStore, cleanupMediaStore, closeMediaModal, lazyMedia } from "./media.js?v=1.11.0";
+import { gallery } from "./gallery.js?v=1.11.0";
+import { isMeSender, parseChatData, parseChatDataFromEntry } from "./parser.js?v=1.11.0";
+import { getChatSenders, populateSenderFilter, resetSenderFilterUI } from "./filter.js?v=1.11.0";
 import {
     isPersistentStorageEnabled,
     markStoredImportOpened,
     persistCurrentImport,
     renderStoredImports
-} from "./persistence.js?v=1.10.1";
-import { collectExportMessages, renderChatList, scrollToBottom } from "./render.js?v=1.10.1";
-import { setSearchEmptyState, toggleSearch, updateSearchCounter } from "./search.js?v=1.10.1";
-import { generateStats } from "./stats.js?v=1.10.1";
+} from "./persistence.js?v=1.11.0";
+import { collectExportMessages, renderChatList, scrollToBottom } from "./render.js?v=1.11.0";
+import { setSearchEmptyState, toggleSearch, updateSearchCounter } from "./search.js?v=1.11.0";
+import { generateStats } from "./stats.js?v=1.11.0";
 import {
     closeMenu,
     isMobileLayout,
@@ -43,7 +46,7 @@ import {
     showEmptyState,
     showToast,
     updateLoadingCopy
-} from "./ui.js?v=1.10.1";
+} from "./ui.js?v=1.11.0";
 
 const HOW_TO_EXPORT_CTA = `<a class="empty-cta" href="how-to-export.html"><i class="ph ph-question"></i> How to export WhatsApp chats</a>`;
 
@@ -78,8 +81,9 @@ export async function initViewer() {
  * @param {string} [options.fileLabel]  Original file name, when `file` is a stored copy.
  * @param {boolean} [options.persist]   Copy the export to persistent storage after it opens.
  * @param {string} [options.importId]   Stored import being reopened, if any.
+ * @param {boolean} [options.sample]    The built-in sample: nobody's chat, so no sponsor card.
  */
-export async function loadChatFile(file, { displayName, fileLabel = file.name, persist = false, importId = "" } = {}) {
+export async function loadChatFile(file, { displayName, fileLabel = file.name, persist = false, importId = "", sample = false } = {}) {
     if (state.isLoading) return;
     // Checked first: a file that can't open shouldn't cost the open chat.
     if (exceedsCompatLimit(file)) {
@@ -152,7 +156,7 @@ export async function loadChatFile(file, { displayName, fileLabel = file.name, p
         const loaded = `Loaded ${state.messageOnlyCount.toLocaleString()} messages`;
         if (state.messages.some((item) => item.isMe)) showToast(loaded);
         else showToast(`${loaded}. Choose which participant is you in Settings.`, "info");
-        showSponsorPrompt();
+        if (!sample) showSponsorPrompt();
 
         if (importId) {
             markStoredImportOpened(importId);
@@ -178,6 +182,17 @@ export async function loadChatFile(file, { displayName, fileLabel = file.name, p
         }
     } finally {
         setLoadingState(false);
+    }
+}
+
+/** "Try a sample chat": a made-up export, opened like any other file. */
+export async function openSampleChat() {
+    if (state.isLoading) return;
+    try {
+        await loadChatFile(await createSampleExport(), { displayName: SAMPLE_OWNER, sample: true });
+    } catch (error) {
+        console.error(error);
+        showToast("The sample chat couldn't be opened", "error");
     }
 }
 
@@ -208,8 +223,8 @@ function showNothingParsedState() {
 }
 
 /**
- * Opens the export. For a ZIP, picks the largest .txt as the chat and lists
- * every other entry as an attachment (nothing is decompressed yet).
+ * Opens the export. For a ZIP, finds the chat (see chat-entry.js) and lists
+ * every other entry as an attachment (nothing else is decompressed yet).
  */
 async function loadChatExport(file) {
     if (!file.name.toLowerCase().endsWith(".zip")) {
@@ -222,9 +237,7 @@ async function loadChatExport(file) {
     const allEntries = await reader.getEntries();
 
     const entries = allEntries.filter((e) => !e.directory && !e.filename.startsWith("__MACOSX/"));
-    const chatEntry = entries
-        .filter((e) => e.filename.toLowerCase().endsWith(".txt"))
-        .sort((a, b) => b.uncompressedSize - a.uncompressedSize)[0];
+    const chatEntry = await findChatEntry(entries);
 
     if (!chatEntry) {
         throw new Error("No .txt file found in ZIP");
@@ -331,6 +344,7 @@ function updateUIState() {
     ensureExportButton();
     refreshChatChrome();
     populateSenderFilter();
+    document.dispatchEvent(new CustomEvent("chatlume:chat-changed"));
 }
 
 /**
@@ -350,12 +364,13 @@ export function refreshChatChrome() {
     refreshProfileName();
 }
 
-/** Adds the two HTML export choices to the header menu. */
+/** Adds the export choices to the header menu. */
 function ensureExportButton() {
     const menu = $("header-menu");
     if (!menu || $("export-chat-btn")) return;
 
-    const addButton = (id, label, icon, includeAttachments) => {
+    const addButton = (id, label, icon, format) => {
+        const includeAttachments = format === "zip";
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "menu-item";
@@ -372,13 +387,19 @@ function ensureExportButton() {
                 const filterSuffix = isFiltered
                     ? ` (${state.selectedSenders.length === 1 ? display.name(state.selectedSenders[0]) : `${state.selectedSenders.length} participants`})`
                     : "";
+                const title = `${state.chatTitle ? shownTitle() : "WhatsApp Chat"}${filterSuffix}`;
+                if (format === "md") {
+                    exportChatAsMarkdown({ title, messageCount: exportedCount, messages: exportedMessages });
+                    showToast("Chat exported as Markdown");
+                    return;
+                }
                 if (includeAttachments) showToast("Preparing chat and attachments…");
                 const result = await exportChatAsHTML({
                     theme: "whatsapp",
                     colorScheme: document.body.classList.contains("light-theme") ? "light" : "dark",
                     includeAttachments,
                     mediaStore: state.mediaStore,
-                    title: `${state.chatTitle ? shownTitle() : "WhatsApp Chat"}${filterSuffix}`,
+                    title,
                     messageCount: exportedCount,
                     messages: exportedMessages
                 });
@@ -396,8 +417,9 @@ function ensureExportButton() {
         menu.appendChild(btn);
     };
 
-    addButton("export-chat-btn", "Export without attachments (.html)", "ph-file-text", false);
-    addButton("export-chat-media-btn", "Export with attachments (.zip)", "ph-file-zip", true);
+    addButton("export-chat-btn", "Export without attachments (.html)", "ph-file-html", "html");
+    addButton("export-chat-media-btn", "Export with attachments (.zip)", "ph-file-zip", "zip");
+    addButton("export-chat-md-btn", "Export as Markdown (.md)", "ph-file-md", "md");
 }
 
 /**

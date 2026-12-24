@@ -28,11 +28,12 @@
  * URLs, never rewritten; only their visible text is masked.
  * ============================================================================
  */
-import { $, escapeAttribute, escapeHtml } from "./dom.js?v=1.10.1";
-import { overlayDepth, popOverlayState, pushOverlayState } from "./history.js?v=1.10.1";
-import { collectGallery } from "./gallery-model.js?v=1.10.1";
-import { createLongPress } from "./long-press.js?v=1.10.1";
-import { hostOf, maskUrlLabel } from "./text.js?v=1.10.1";
+import { AUDIO_START_EVENT } from "./voice-note.js?v=1.11.0";
+import { $, escapeAttribute, escapeHtml } from "./dom.js?v=1.11.0";
+import { overlayDepth, popOverlayState, pushOverlayState } from "./history.js?v=1.11.0";
+import { collectGallery } from "./gallery-model.js?v=1.11.0";
+import { createLongPress } from "./long-press.js?v=1.11.0";
+import { hostOf, maskUrlLabel } from "./text.js?v=1.11.0";
 
 export const GALLERY_TABS = ["media", "links", "docs"];
 
@@ -731,6 +732,8 @@ export function createGallery(config) {
             notify?.("This voice note can't be played in this browser", "error");
             stopPlayer();
         });
+        audio.addEventListener("play", () => document.dispatchEvent(new CustomEvent(AUDIO_START_EVENT, { detail: audio })));
+        document.addEventListener(AUDIO_START_EVENT, (event) => { if (event.detail !== audio) audio.pause(); });
         player.audio = audio;
         return audio;
     }

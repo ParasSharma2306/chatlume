@@ -6,7 +6,7 @@
  * sandbox — nothing here talks to the network.
  *
  * Layout:
- *   OPFS       imports/<id>.zip|txt   the original export, byte-for-byte,
+ *   OPFS       imports/<id>.zip|txt|json  the original export, byte-for-byte,
  *                                     never extracted (media stays inside the
  *                                     ZIP and is range-read on demand exactly
  *                                     like a freshly picked file)
@@ -18,7 +18,7 @@
  * record without a file is dropped the same way.
  */
 
-import { importsOfKind } from "./shared/import-records.js?v=1.10.1";
+import { importsOfKind } from "./shared/import-records.js?v=1.11.0";
 
 const DB_NAME = "chatlume-imports";
 const DB_VERSION = 1;
@@ -64,7 +64,7 @@ export function generateId() {
 
 /** OPFS file name for an import; keeps the extension so the viewer's ZIP/TXT detection still works. */
 export function storedFileName(id, originalName) {
-    const ext = /\.zip$/i.test(originalName || "") ? "zip" : "txt";
+    const ext = /\.(zip|json)$/i.exec(originalName || "")?.[1].toLowerCase() || "txt";
     return `${id}.${ext}`;
 }
 
@@ -260,7 +260,7 @@ export function copyFileToStorage(file, id, { onProgress } = {}) {
         // A blocked or missing worker script must surface as a normal failure,
         // not as an exception thrown out of the caller's await chain.
         try {
-            worker = new Worker(new URL("./storage-worker.js?v=1.10.1", import.meta.url));
+            worker = new Worker(new URL("./storage-worker.js?v=1.11.0", import.meta.url));
         } catch (error) {
             fail(error?.name || "Error", error?.message || "The storage worker could not be started");
             return;

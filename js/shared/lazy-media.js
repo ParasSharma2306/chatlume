@@ -12,7 +12,7 @@
  *   lazyMedia.disconnect();  // before re-rendering or resetting
  * ============================================================================
  */
-import { $, escapeAttribute, escapeHtml } from "./dom.js?v=1.10.1";
+import { $, escapeAttribute, escapeHtml } from "./dom.js?v=1.11.0";
 
 /**
  * @param {Object}   options
@@ -23,8 +23,9 @@ import { $, escapeAttribute, escapeHtml } from "./dom.js?v=1.10.1";
  *                                        left the DOM before its URL arrived,
  *                                        so the caller can release it again.
  * @param {Function} [options.nameFor]    media → name shown on the fallback card.
+ * @param {Function} [options.onVoiceNote] (row, media, url) → Promise, for voice notes.
  */
-export function createLazyMediaLoader({ rootId, getMedia, ensureUrl, onDetached, nameFor = (media) => media.name }) {
+export function createLazyMediaLoader({ rootId, getMedia, ensureUrl, onDetached, onVoiceNote, nameFor = (media) => media.name }) {
     let observer = null;
 
     async function loadElement(element) {
@@ -53,6 +54,16 @@ export function createLazyMediaLoader({ rootId, getMedia, ensureUrl, onDetached,
             return;
         }
 
+        if (element.classList.contains("voice-note")) {
+            try {
+                await onVoiceNote?.(element, media, source);
+            } catch (error) {
+                console.error(error);
+                if (element.isConnected) showUnavailable(element, media);
+            }
+            return;
+        }
+
         element.addEventListener("error", () => showUnavailable(element, media), { once: true });
 
         if (element.tagName === "VIDEO") {
@@ -64,13 +75,6 @@ export function createLazyMediaLoader({ rootId, getMedia, ensureUrl, onDetached,
                 element.previousElementSibling?.remove();
                 markLoaded();
             }, { once: true });
-        } else if (element.tagName === "AUDIO") {
-            element.src = source;
-            element.load();
-            element.addEventListener("loadedmetadata", () => {
-                markLoaded();
-                showVoiceNoteDuration(element);
-            }, { once: true });
         } else {
             element.onload = markLoaded;
             element.src = source;
@@ -80,23 +84,12 @@ export function createLazyMediaLoader({ rootId, getMedia, ensureUrl, onDetached,
         }
     }
 
-    /** Fills the "–:––" label on a voice-note card once the duration is known. */
-    function showVoiceNoteDuration(audio) {
-        const duration = audio.duration;
-        if (!duration || !isFinite(duration)) return;
-        const durationEl = audio.closest(".media-audio")?.querySelector(".voice-duration");
-        if (!durationEl) return;
-        const minutes = Math.floor(duration / 60);
-        const seconds = String(Math.floor(duration % 60)).padStart(2, "0");
-        durationEl.textContent = `${minutes}:${seconds}`;
-    }
-
     /**
      * Swaps a preview the browser can't show (HEIC, an exotic codec, a damaged
      * entry) for a card with a download button. It used to shimmer forever.
      */
     function showUnavailable(element, media) {
-        const host = element.closest(".media-button, .media-video, .media-audio");
+        const host = element.closest(".media-button, .media-video, .voice-note");
         if (!host) return;
         const card = document.createElement("div");
         card.className = "media-doc";

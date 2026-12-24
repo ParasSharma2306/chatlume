@@ -123,7 +123,7 @@ export const ERA_TOKENS = Object.freeze({
 const ERA_PATTERN = Object.keys(ERA_TOKENS).join("|");
 
 // Locale words that sit between date and time without being an era.
-const FILLER_TOKENS = ["klo", "г\\."]; // fi-FI "klo" (= at), bg-BG "г." (= year)
+const FILLER_TOKENS = ["klo", "à", "г\\."]; // fi-FI "klo" and fr-FR "à" (= at), bg-BG "г." (= year)
 const FILLER_PATTERN = FILLER_TOKENS.join("|");
 
 // Day-period markers. ICU places some before the time (Korean, Chinese) and
@@ -233,11 +233,13 @@ export function parseTimestamp(rawTime) {
  * Recognises a WhatsApp export line that starts with a timestamp.
  *
  * Returns null for continuation lines, otherwise:
- *   { kind: "message", rawTime, sender, content, timestamp, line }
+ *   { kind: "message", rawTime, sender, content, timestamp, line, marked }
  *   { kind: "system",  rawTime, content, timestamp, line }
  *
  * `line` is the cleaned line (invisible characters removed) so callers can
- * reuse it for continuation handling without stripping twice.
+ * reuse it for continuation handling without stripping twice. `marked` is true
+ * when the content began with U+200E: iOS writes that in front of anything the
+ * sender didn't type, including group events it files under the group's name.
  */
 export function parseHeaderLine(originalLine) {
     const line = normalizeLine(originalLine);
@@ -252,11 +254,29 @@ export function parseHeaderLine(originalLine) {
     // Sender/content split, unchanged from the original viewer: the first
     // colon divides sender and text, but only when the sender is at most four
     // words — longer "senders" are system events whose text contains a colon.
+    // So is one that stops inside a quotation: You created group "Trip: Goa".
     const messageMatch = rest.match(/^(.*?):\s*(.*)$/);
-    if (messageMatch && messageMatch[1].trim().split(/\s+/).length <= 4) {
-        return { kind: "message", sender: messageMatch[1].trim(), content: messageMatch[2] || "", ...base };
+    if (messageMatch && messageMatch[1].trim().split(/\s+/).length <= 4 && !hasOpenQuote(messageMatch[1])) {
+        const content = messageMatch[2] || "";
+        return { kind: "message", sender: messageMatch[1].trim(), content, marked: startsWithMark(originalLine, content), ...base };
     }
     return { kind: "system", content: rest.trim(), ...base };
+}
+
+const hasOpenQuote = (text) => (text.match(/"/g) || []).length % 2 === 1 || (text.includes("“") && !text.includes("”"));
+
+/** Whether `content`, the end of a cleaned line, had U+200E in front of it originally. */
+function startsWithMark(originalLine, content) {
+    const line = String(originalLine || "");
+    if (!content || !line.includes("\u200E")) return false;
+    let remaining = content.length;
+    let index = line.length;
+    while (index > 0 && remaining > 0) {
+        index -= 1;
+        if (line[index] !== "\r" && !stripInvisible(line[index])) continue;
+        if (line[index] !== "\r") remaining -= 1;
+    }
+    return line[index - 1] === "\u200E";
 }
 
 /** Diagnostics only: does this line start like a timestamp we failed to parse? */

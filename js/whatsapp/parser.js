@@ -21,14 +21,15 @@ import {
     parseHeaderLine,
     parseTimestamp,
     stripInvisible
-} from "../whatsapp-parser.js?v=1.10.1";
-import { countEmojis } from "../shared/emoji.js?v=1.10.1";
-import { tailRange } from "../shared/virtual-list.js?v=1.10.1";
-import { MAX_RENDERED_ITEMS, state } from "./state.js?v=1.10.1";
-import { reinferDateOrder } from "./format.js?v=1.10.1";
-import { createMissingMediaItem, resolveAttachment } from "./media.js?v=1.10.1";
-import { generateStats } from "./stats.js?v=1.10.1";
-import { updateLoadingCopy } from "./ui.js?v=1.10.1";
+} from "../whatsapp-parser.js?v=1.11.0";
+import { isEncryptionNotice, isMarkedUserContent, splitEdited, isDeletedText } from "./message-kind.js?v=1.11.0";
+import { countEmojis } from "../shared/emoji.js?v=1.11.0";
+import { tailRange } from "../shared/virtual-list.js?v=1.11.0";
+import { MAX_RENDERED_ITEMS, state } from "./state.js?v=1.11.0";
+import { reinferDateOrder } from "./format.js?v=1.11.0";
+import { createMissingMediaItem, resolveAttachment } from "./media.js?v=1.11.0";
+import { generateStats } from "./stats.js?v=1.11.0";
+import { updateLoadingCopy } from "./ui.js?v=1.11.0";
 
 /** Lines between progress updates / main-thread yields. */
 const PROGRESS_EVERY_LINES = 2000;
@@ -45,9 +46,27 @@ function extractHour(rawTime) {
 /** "<Media omitted>" and its localised / typed variants. */
 const OMITTED_MEDIA_PATTERNS = [
     /^<media omitted>$/i,
-    /^<medien ausgeschlossen>$/i,
-    /^(image|video|audio|sticker|document|contact card|gif) omitted$/i
+    /^<medien ausgeschlossen>$/i
 ];
+
+/** iOS says what was left out: "image omitted", "Report.pdf • 3 pages document omitted". */
+const OMITTED_KIND_RE = /^(?:(.+?)\s*(?:•.*)?\s)?(image|video|audio|sticker|document|contact card|gif) omitted$/i;
+const OMITTED_LABELS = {
+    image: "Photo", video: "Video", audio: "Voice message", sticker: "Sticker",
+    document: "Document", "contact card": "Contact card", gif: "GIF"
+};
+
+/** The label for a "media omitted" line, or "" when the text is anything else. */
+export function omittedMediaLabel(text) {
+    const value = text.trim();
+    if (OMITTED_MEDIA_PATTERNS.some((pattern) => pattern.test(value))) return "Media omitted";
+    const match = value.match(OMITTED_KIND_RE);
+    if (!match) return "";
+    const kind = match[2].toLowerCase();
+    // Only documents carry a name; "that image omitted" is somebody's sentence.
+    if (match[1]) return kind === "document" && /\.[a-z0-9]{2,5}$/i.test(match[1].trim()) ? match[1].trim() : "";
+    return OMITTED_LABELS[kind];
+}
 
 /** A line that is nothing but a file name (no `<attached:>` wrapper). */
 function looksLikeStandaloneAttachment(text) {
@@ -74,8 +93,9 @@ export function parseMessageContent(content, isContinuation = false) {
 
     const mediaItems = [];
 
-    if (OMITTED_MEDIA_PATTERNS.some((pattern) => pattern.test(text.trim()))) {
-        mediaItems.push(createMissingMediaItem("Media omitted"));
+    const omitted = omittedMediaLabel(text);
+    if (omitted) {
+        mediaItems.push({ ...createMissingMediaItem(omitted), omitted: true });
         return { text: "", mediaItems };
     }
 
@@ -167,6 +187,8 @@ function createChatLineProcessor() {
             const { rawTime, sender, content: rawContent, timestamp } = header;
             pushDateMarker(timestamp.dateLabel);
             const message = createMessageEntry(lineIndex, rawTime, sender, rawContent, timestamp);
+            // Only worth remembering when WhatsApp, not the sender, wrote it.
+            if (isEncryptionNotice(rawContent) || (header.marked && !isMarkedUserContent(rawContent))) message.notice = true;
             state.messages.push(message);
             lastMessage = message;
             lineIndex++;
@@ -195,6 +217,7 @@ function createChatLineProcessor() {
     }
 
     function finalize() {
+        settleMessages();
         state.filteredMessages = state.messages;
         state.parseDiagnostics = { unrecognizedHeaders, unrecognizedSample };
         reinferDateOrder();
@@ -203,6 +226,51 @@ function createChatLineProcessor() {
     }
 
     return { processLine, finalize, getLineIndex: () => lineIndex };
+}
+
+/**
+ * What can only be decided with the whole chat read: which "senders" are
+ * really the group itself, and what the last line of each message says.
+ *
+ * iOS files group events under the group's name ("Trip Group: Alice added
+ * Bob"), so a sender who never said anything but notices isn't a person. In a
+ * chat with real messages by that name, only the encryption notice moves.
+ */
+export function settleMessages() {
+    const people = new Set();
+    state.messages.forEach((item) => {
+        if (item.type === "msg" && !item.notice) people.add(item.sender);
+    });
+
+    state.messages.forEach((item) => {
+        if (item.type !== "msg") return;
+        if (item.notice && (!people.has(item.sender) || isEncryptionNotice(item.text))) {
+            demoteToSystem(item);
+            return;
+        }
+        delete item.notice;
+        const { text, edited } = splitEdited(item.text.replace(/\n+$/, ""));
+        item.text = text;
+        if (edited) item.edited = true;
+        if (isDeletedText(text)) item.deleted = true;
+    });
+}
+
+/** Turns a message into a system line and takes it out of the tallies. */
+function demoteToSystem(item) {
+    state.senderStats[item.sender] -= 1;
+    if (state.senderStats[item.sender] <= 0) delete state.senderStats[item.sender];
+    state.hourlyStats[extractHour(item.rawTime)] -= 1;
+    state.messageOnlyCount -= 1;
+    const emojis = {};
+    countEmojis(item.text, emojis);
+    Object.entries(emojis).forEach(([emoji, count]) => {
+        state.emojiStats[emoji] -= count;
+        if (state.emojiStats[emoji] <= 0) delete state.emojiStats[emoji];
+    });
+    item.type = "system";
+    item.content = item.text;
+    ["sender", "isMe", "text", "mediaItems", "notice"].forEach((key) => delete item[key]);
 }
 
 /** Parses a chat held in memory (plain .txt exports). Yields periodically. */

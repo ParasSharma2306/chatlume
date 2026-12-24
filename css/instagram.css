@@ -1,0 +1,257 @@
+/* Instagram viewer: accents, message list and reactions. Loaded after style.css. */
+/* ── Instagram accent overrides ── */
+.ig-brand { background: linear-gradient(135deg,#833AB4,#C13584,#E1306C); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.ig-brand-solid { background: linear-gradient(135deg,#833AB4,#C13584,#E1306C); }
+#ig-drop-target:hover, #ig-drop-target.dragover { border-color: #C13584; }
+#ig-drop-target.ready { border-color: #C13584; }
+.ig-avatar-gradient { background: linear-gradient(135deg,#833AB4,#C13584,#E1306C); }
+
+/* Instagram-themed drag overlay accent */
+#ig-drag-overlay .drag-overlay-inner { border-color: #C13584; background: rgba(193,53,132,0.08); }
+#ig-drag-overlay .drag-overlay-inner i { color: #C13584; }
+
+/* ── Conversation ──
+   Laid out like Instagram's own DMs: a flat canvas, joined-up runs of bubbles,
+   an avatar beside the last one, and times between messages instead of in them. */
+:root {
+    --ig-canvas: #000;
+    --ig-recv-bg: #262626;
+    --ig-chip-bg: #1c1c1c;
+    --ig-line: #2e2e2e;
+    --ig-muted: #a8a8a8;
+    /* White text keeps 4.5:1 on every part of it. */
+    --ig-sent: linear-gradient(to bottom, #a436b8 0%, #7c43dd 45%, #4a5be6 100%);
+}
+body.light-theme {
+    --ig-canvas: #fff;
+    --ig-recv-bg: #efefef;
+    --ig-chip-bg: #fff;
+    --ig-line: #dbdbdb;
+    --ig-muted: #6b6b6b;
+}
+
+/* Neutral greys around the black canvas, where WhatsApp has its blue-greens. */
+body:not(.light-theme) {
+    --bg-main: #000;
+    --bg-sidebar: #0c0c0c;
+    --bg-header: rgba(12, 12, 12, 0.96);
+    --bg-input: #242424;
+    --bg-panel: #121212;
+    --bg-elevated: #1c1c1c;
+    --bg-soft: #161616;
+    --text-primary: #f5f5f5;
+    --text-secondary: #a8a8a8;
+    --text-muted: #a0a0a0;
+    --border: #2a2a2a;
+    --msg-in: #262626;
+    --system-msg: #1c1c1c;
+}
+
+/* One accent per viewer: controls used to stay WhatsApp green here. */
+body { --primary: #e0529c; --primary-hover: #ec6fb0; --primary-fill: #b8307c; --primary-fill-hover: #9f2569; --focus-ring: 0 0 0 3px rgba(193, 53, 132, 0.28); }
+body.light-theme { --primary: #c13584; --primary-hover: #a82b72; }
+.btn-primary:not(.btn-danger), .wrapped-card .btn-wrapped { background: linear-gradient(135deg, #833AB4, #C13584); color: #fff; }
+.btn-wrapped:hover { box-shadow: 0 4px 15px rgba(193, 53, 132, 0.4); }
+.wrapped-card { background: linear-gradient(135deg, #24103a, #0b141a, #3a1029); border-color: rgba(193, 53, 132, 0.4); box-shadow: 0 8px 32px rgba(193, 53, 132, 0.15); }
+.wrapped-card::before { background: radial-gradient(circle, rgba(193, 53, 132, 0.12) 0%, transparent 60%); }
+.drop-target.ready, .drop-target:hover, .drop-target.dragover { background: rgba(193, 53, 132, 0.08); }
+.privacy-pill { background: rgba(193, 53, 132, 0.1); border-color: rgba(193, 53, 132, 0.2); }
+.progress-val, .loader-content .fill { background: linear-gradient(90deg, #833AB4, #C13584); }
+.sender-filter-container.has-filter .sender-filter-btn { border-color: rgba(193, 53, 132, 0.5); background: rgba(193, 53, 132, 0.12); }
+#ig-toast:not(.is-error):not(.is-warn):not(.is-info) { background: #c13584; }
+
+.chat-interface, .messages-viewport { background: var(--ig-canvas) !important; }
+.chat-bg { display: none !important; }
+
+#ig-message-list { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+/* Opacity only: a leftover transform would stop the sent bubbles' shared
+   gradient from being fixed to the window. */
+#ig-message-list { transform: none; animation: ig-appear 0.3s ease; }
+@keyframes ig-appear { from { opacity: 0; } }
+#ig-message-list .msg-row { max-width: min(72%, 560px); margin-bottom: 2px; }
+@media (max-width: 800px) { #ig-message-list .msg-row { max-width: 84%; } }
+#ig-message-list .msg-row.run-last { margin-bottom: 10px; }
+#ig-message-list .msg-row.received { padding-left: 38px; }
+
+#ig-message-list .bubble {
+    --round: 20px;
+    --joined: 5px;
+    min-width: 0;
+    padding: 8px 13px;
+    border: 0;
+    border-radius: var(--round);
+    box-shadow: none;
+    font-size: 15px;
+    line-height: 20px;
+}
+#ig-message-list .received .bubble { background: var(--ig-recv-bg); color: var(--text-primary); }
+#ig-message-list .sent .bubble { background: var(--ig-sent) fixed; color: #fff; }
+/* The side a run shares is squared off where two bubbles meet. */
+#ig-message-list .received:not(.run-first) .bubble { border-start-start-radius: var(--joined); }
+#ig-message-list .received:not(.run-last) .bubble { border-end-start-radius: var(--joined); }
+#ig-message-list .sent:not(.run-first) .bubble { border-start-end-radius: var(--joined); }
+#ig-message-list .sent:not(.run-last) .bubble { border-end-end-radius: var(--joined); }
+#ig-message-list .bubble.is-bare { padding: 0; background: none; color: var(--text-primary); }
+#ig-message-list .msg-text { padding: 0; }
+#ig-message-list .msg-text::after { content: none; }
+#ig-message-list .msg-media-stack { margin-top: 0; padding-bottom: 0; }
+#ig-message-list .msg-text + :is(.msg-media-stack, .ig-share-link, .ig-share-card) { margin-top: 8px; }
+#ig-message-list .is-bare :is(.voice-note, .media-doc, .media-missing) { padding: 10px 14px; border-radius: var(--round); background: var(--ig-recv-bg); }
+#ig-message-list .sent .is-bare :is(.voice-note, .media-doc, .media-missing) { background: var(--ig-sent) fixed; color: #fff; }
+#ig-message-list .sent .voice-play { background: #fff; color: #5b3fc4; }
+#ig-message-list .sent :is(.media-doc-link, .media-doc strong, .media-doc span, .media-doc-head i) { color: #fff; }
+#ig-message-list :is(.media-image, .media-sticker, .media-video) { border: 0; border-radius: var(--round); }
+
+#ig-message-list .sender { margin: 6px 0 3px 13px; font-size: 12px; font-weight: 400; color: var(--ig-muted); }
+.ig-avatar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--sender);
+    color: #1a1a1a;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+body.light-theme .ig-avatar { background: var(--sender-light); color: #fff; }
+.has-reactions .ig-avatar { bottom: 26px; }
+
+/* The exact time waits beside the bubble for a hover, a tap or the keyboard. */
+.ig-time {
+    position: absolute;
+    top: 50%;
+    padding: 0 10px;
+    color: var(--ig-muted);
+    font-size: 11.5px;
+    line-height: 1;
+    white-space: nowrap;
+    transform: translateY(-50%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+    font-variant-numeric: tabular-nums;
+}
+.received .ig-time { left: 100%; }
+.sent .ig-time { right: 100%; }
+.is-time-shown .ig-time, .msg-row:focus-within .ig-time { opacity: 1; }
+@media (hover: hover) { .bubble:hover .ig-time { opacity: 1; } }
+
+.ig-time-divider { align-self: center; margin: 14px 0 10px; color: var(--ig-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sticky-date + .ig-time-divider { margin-top: 2px; }
+#ig-viewport .system-msg { border: 0; background: var(--ig-chip-bg); color: var(--ig-muted); box-shadow: none; }
+#ig-viewport .sticky-date { box-shadow: 0 0 0 1px var(--ig-line); color: var(--text-primary); }
+#ig-viewport .ig-event { max-width: 80%; padding: 2px 12px; background: none; font-size: 12.5px; font-weight: 400; }
+
+/* Where Instagram has its message box: the reason there isn't one. */
+.chat-footer.ig-composer { height: auto; padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); border: 0; background: var(--ig-canvas); }
+.ig-composer span { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 16px; border: 1px solid var(--ig-line); border-radius: 22px; color: var(--ig-muted); font-size: 13px; text-align: center; }
+.ig-composer i { color: inherit; }
+#ig-toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+/* The story ring's inner cut-out has to match the canvas behind it. */
+.ig-story-ring-inner { border-color: var(--ig-canvas) !important; }
+
+/* ── Story-style header avatar ── */
+.ig-story-ring {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    padding: 2px;
+    background: linear-gradient(135deg, #833AB4, #C13584, #E1306C, #FD1D1D, #FCAF45);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ig-story-ring-inner {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid #000;
+    background: #262626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ── Instagram wordmark ── */
+.ig-wordmark {
+    font-size: 18px;
+    font-style: italic;
+    font-weight: 800;
+    background: linear-gradient(135deg, #833AB4, #C13584, #E1306C);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -0.5px;
+    line-height: 1;
+}
+
+/* ── Reaction pills: they overlap the bubble's bottom edge ── */
+.ig-reactions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 100%;
+    margin: -6px 8px 2px;
+}
+.ig-reaction {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 28px;
+    min-width: 32px;
+    justify-content: center;
+    background: var(--ig-recv-bg);
+    border: 2px solid var(--ig-canvas);
+    border-radius: 15px;
+    padding: 1px 8px;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--text-primary);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+.ig-reaction:hover, .ig-reaction.is-open { border-color: #C13584; }
+.ig-reaction:focus-visible { outline: 2px solid #C13584; outline-offset: 2px; }
+.ig-reaction small { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); }
+.ig-reaction-more { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.msg-row.has-reactions { margin-bottom: 6px; }
+
+/* ── Shared link ── */
+.ig-share-link {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(131,58,180,0.08);
+    border: 1px solid rgba(193,53,132,0.2);
+    border-radius: 10px;
+    padding: 8px 11px;
+    margin-top: 4px;
+    font-size: 13px;
+}
+.ig-share-link i { color: #C13584; flex-shrink: 0; }
+.ig-share-link a { color: var(--primary); text-decoration: none; word-break: break-all; }
+.msg-row.sent .ig-share-link { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.24); }
+.msg-row.sent .ig-share-link :is(a, i), .msg-row.sent .msg-text a { color: #fff; }
+.ig-reaction-emoji, .reaction-popover-emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.ig-share-link a:hover { text-decoration: underline; }
+
+/* ── Thread selector panel ── */
+#ig-thread-panel .section-label { padding: 12px 16px 6px; }
+#ig-thread-panel .panel-hint {
+    font-size: 13px;
+    color: var(--text-secondary);
+    padding: 0 16px 12px;
+    line-height: 1.5;
+}

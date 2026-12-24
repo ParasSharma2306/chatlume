@@ -7,13 +7,13 @@
  * messages.
  * ============================================================================
  */
-import { $, escapeHtml } from "../shared/dom.js?v=1.10.1";
-import { createConfirmSheet } from "../shared/confirm-sheet.js?v=1.10.1";
-import { pushOverlayState, popOverlayState } from "../shared/history.js?v=1.10.1";
-import { animateStatsIn, renderStatsPanel } from "../shared/stats-panel.js?v=1.10.1";
-import { createToast } from "../shared/toast.js?v=1.10.1";
-import { igState } from "./state.js?v=1.10.1";
-import { display } from "./anonymize.js?v=1.10.1";
+import { $, escapeHtml } from "../shared/dom.js?v=1.11.0";
+import { createConfirmSheet } from "../shared/confirm-sheet.js?v=1.11.0";
+import { createDrawers } from "../shared/drawers.js?v=1.11.0";
+import { animateStatsIn, renderStatsPanel } from "../shared/stats-panel.js?v=1.11.0";
+import { createToast } from "../shared/toast.js?v=1.11.0";
+import { igState } from "./state.js?v=1.11.0";
+import { display } from "./anonymize.js?v=1.11.0";
 
 export const showToast = createToast("ig-toast");
 
@@ -85,33 +85,16 @@ export function handleDocumentClick(event) {
 
 // ── Drawers ─────────────────────────────────────────────────────────────────
 
-export function openDrawer(id) {
-    $(`${id}-drawer`)?.classList.add("open");
-    pushOverlayState(`drawer-${id}`);
-    if (id === "ig-stats") {
+const drawers = createDrawers({
+    onOpen(id) {
+        if (id !== "ig-stats") return;
         animateStatsIn(
             [["ig-stat-total", igState.messageOnlyCount], ["ig-stat-media", igState.mediaCount]],
-            "#ig-stats-list .progress-val"
+            "#ig-insights .progress-val"
         );
     }
-}
-
-export function closeDrawer(id) {
-    $(`${id}-drawer`)?.classList.remove("open");
-}
-
-/** Closes a drawer from a user gesture, popping the entry openDrawer pushed. */
-export function dismissDrawer(id) {
-    closeDrawer(id);
-    popOverlayState();
-}
-
-/** Closes every drawer but the one owning `keepOverlay`; true if any closed. */
-export function closeAllDrawers(keepOverlay = "") {
-    const open = [...document.querySelectorAll(".drawer.open")].filter((drawer) => `drawer-${drawer.id.replace(/-drawer$/, "")}` !== keepOverlay);
-    open.forEach((drawer) => drawer.classList.remove("open"));
-    return open.length > 0;
-}
+});
+export const { init: initDrawers, open: openDrawer, close: closeDrawer, dismiss: dismissDrawer, closeAll: closeAllDrawers } = drawers;
 
 const confirmSheet = createConfirmSheet("ig-confirm-sheet", "ig-confirm");
 export const askConfirm = confirmSheet.ask;
@@ -122,15 +105,13 @@ export const resolveConfirmSheet = confirmSheet.settle;
 /** Repaints the analytics drawer from `igState`. */
 export function generateStats() {
     renderStatsPanel({
-        ids: { total: "ig-stat-total", media: "ig-stat-media", list: "ig-stats-list", grid: "ig-emoji-grid" },
+        ids: { total: "ig-stat-total", media: "ig-stat-media", empty: "ig-stats-empty", grid: "ig-emoji-grid" },
         stats: {
             messageCount: igState.messageOnlyCount,
             mediaCount: igState.mediaCount,
-            senderStats: igState.senderStats,
             emojiStats: igState.emojiStats
         },
-        noun: "conversation",
-        nameFor: display.name
+        noun: "conversation"
     });
 }
 
@@ -165,16 +146,18 @@ export function showErrorState(title, message) {
 }
 
 /**
- * The thread parsed but held nothing readable. `onPickAnother` (optional)
+ * The thread held nothing readable: it was empty, or its file is `damaged`. `onPickAnother` (optional)
  * adds a button back to the conversation list.
  */
-export function showEmptyThreadState(onPickAnother) {
+export function showEmptyThreadState(onPickAnother, { damaged = false } = {}) {
     const emptyEl = $("ig-empty-state");
     if (!emptyEl) return;
     emptyEl.innerHTML = `
         <div class="illustration"><i class="ph-duotone ph-file-dashed" style="color:#f5a623"></i></div>
-        <h2>This conversation is empty</h2>
-        <p style="max-width:340px">The thread parsed fine but contained no readable messages. Instagram sometimes ships placeholder folders for conversations you deleted.</p>
+        <h2>${damaged ? "This conversation's file is damaged" : "This conversation is empty"}</h2>
+        <p style="max-width:340px">${damaged
+            ? "Its message file isn't valid JSON, so nothing in it could be read. Downloading the export from Instagram again usually fixes this."
+            : "It has no readable messages. Instagram sometimes includes empty folders for conversations you deleted."}</p>
         ${onPickAnother ? `<button type="button" class="empty-cta" id="ig-back-to-threads"><i class="ph ph-arrow-left"></i> Pick another conversation</button>` : ""}`;
     emptyEl.classList.remove("hidden");
     if (onPickAnother) $("ig-back-to-threads")?.addEventListener("click", onPickAnother);

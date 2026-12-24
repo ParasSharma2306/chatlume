@@ -23,16 +23,17 @@
  * scripts/bump-version.mjs.
  * ============================================================================
  */
-import { $, isVisible } from "./shared/dom.js?v=1.10.1";
-import { showCompatBannerIfNeeded } from "./shared/compat.js?v=1.10.1";
-import { overlayOf, popOverlayState } from "./shared/history.js?v=1.10.1";
-import { runSplashLoader } from "./shared/splash.js?v=1.10.1";
-import { createThemeController } from "./shared/theme.js?v=1.10.1";
-import { state } from "./whatsapp/state.js?v=1.10.1";
-import { cleanupMediaStore, closeMediaModal, handleMessageListClick } from "./whatsapp/media.js?v=1.10.1";
-import { handleViewportScroll, jumpToBottom } from "./whatsapp/render.js?v=1.10.1";
-import { handleSearch, handleSearchInput, handleSearchKeydown, handleSearchShortcut, navSearch, toggleSearch } from "./whatsapp/search.js?v=1.10.1";
-import { filterSidebarChats } from "./whatsapp/sidebar-search.js?v=1.10.1";
+import { $, isVisible } from "./shared/dom.js?v=1.11.0";
+import { setupInstallButton } from "./shared/install-button.js?v=1.11.0";
+import { showCompatBannerIfNeeded } from "./shared/compat.js?v=1.11.0";
+import { overlayOf, popOverlayState } from "./shared/history.js?v=1.11.0";
+import { runSplashLoader } from "./shared/splash.js?v=1.11.0";
+import { createThemeController } from "./shared/theme.js?v=1.11.0";
+import { state } from "./whatsapp/state.js?v=1.11.0";
+import { cleanupMediaStore, closeMediaModal, handleMessageListClick, voice } from "./whatsapp/media.js?v=1.11.0";
+import { handleViewportScroll, jumpToBottom } from "./whatsapp/render.js?v=1.11.0";
+import { handleSearch, handleSearchInput, handleSearchKeydown, handleSearchShortcut, navSearch, resultsList, toggleSearch } from "./whatsapp/search.js?v=1.11.0";
+import { filterSidebarChats } from "./whatsapp/sidebar-search.js?v=1.11.0";
 import {
     applySenderFilter,
     clearSenderFilter,
@@ -41,27 +42,28 @@ import {
     isSenderFilterDropdownOpen,
     toggleSender,
     toggleSenderFilterDropdown
-} from "./whatsapp/filter.js?v=1.10.1";
+} from "./whatsapp/filter.js?v=1.11.0";
 import {
     applyDateSheetSelection,
     cancelDateSheet,
     closeDateSheet,
     handleDateJumpAction
-} from "./whatsapp/date-jump.js?v=1.10.1";
-import { setupFileIntake } from "./whatsapp/file-picker.js?v=1.10.1";
-import { loadSavedSettings, syncSettingsControls } from "./whatsapp/settings-store.js?v=1.10.1";
-import { handleSettingChange, resetSettings } from "./whatsapp/settings-ui.js?v=1.10.1";
-import { closeActiveChat, initViewer, loadChatFile, setChatOwner } from "./whatsapp/session.js?v=1.10.1";
+} from "./whatsapp/date-jump.js?v=1.11.0";
+import { setupFileIntake } from "./whatsapp/file-picker.js?v=1.11.0";
+import { loadSavedSettings, syncSettingsControls } from "./whatsapp/settings-store.js?v=1.11.0";
+import { handleSettingChange, resetSettings } from "./whatsapp/settings-ui.js?v=1.11.0";
+import { closeActiveChat, initViewer, loadChatFile, openSampleChat, setChatOwner } from "./whatsapp/session.js?v=1.11.0";
 import {
     cancelPersistCopy,
     deleteAllStoredImports,
     handleStoredListClick,
     initPersistentStorage
-} from "./whatsapp/persistence.js?v=1.10.1";
-import { closeWrapped, closeWrappedFromHistory, downloadWrappedGraphic, openWrapped } from "./whatsapp/wrapped.js?v=1.10.1";
-import { syncAnonymizeControls } from "./whatsapp/anonymize.js?v=1.10.1";
-import { onAnonymizeChange, toggleAnonymize } from "./whatsapp/anonymize-toggle.js?v=1.10.1";
-import { gallery } from "./whatsapp/gallery.js?v=1.10.1";
+} from "./whatsapp/persistence.js?v=1.11.0";
+import { closeWrapped, closeWrappedFromHistory, downloadWrappedGraphic, openWrapped } from "./whatsapp/wrapped.js?v=1.11.0";
+import { syncAnonymizeControls } from "./whatsapp/anonymize.js?v=1.11.0";
+import { onAnonymizeChange, toggleAnonymize } from "./whatsapp/anonymize-toggle.js?v=1.11.0";
+import { gallery } from "./whatsapp/gallery.js?v=1.11.0";
+import { refreshInsights, renderInsights } from "./whatsapp/insights.js?v=1.11.0";
 import {
     closeAllDrawers,
     closeDrawer,
@@ -69,6 +71,7 @@ import {
     handleChatSelect,
     handleDocumentClick,
     handleProfilePictureChange,
+    initDrawers,
     isMobileLayout,
     openDrawer,
     resolveConfirmSheet,
@@ -77,9 +80,9 @@ import {
     showToast,
     toggleMenu,
     toggleSidebar
-} from "./whatsapp/ui.js?v=1.10.1";
+} from "./whatsapp/ui.js?v=1.11.0";
 
-const APP_VERSION = "1.10.1";
+const APP_VERSION = "1.11.0";
 
 const theme = createThemeController({ iconSelector: "#theme-toggle i" });
 
@@ -102,6 +105,7 @@ if (visualViewport) {
 document.addEventListener("DOMContentLoaded", async () => {
     loadSavedSettings();
     bindUI();
+    initDrawers();
     syncAnonymizeControls();
     theme.applySaved();
     syncSettingsControls();
@@ -111,7 +115,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (isMobileLayout()) {
         setSidebarState(true);
     }
-    setupPWAInstall();
+    setupInstallButton();
+    if (new URLSearchParams(location.search).get("sample") === "1") {
+        // Dropped from the address so a reload doesn't replace a chat opened since.
+        history.replaceState(history.state, "", location.pathname);
+        await openSampleChat();
+        initPersistentStorage({ openFile: loadChatFile, closeChat: closeActiveChat, reopenLast: false });
+        return;
+    }
     initPersistentStorage({ openFile: loadChatFile, closeChat: closeActiveChat });
 });
 
@@ -158,7 +169,10 @@ window.addEventListener("popstate", (event) => {
 function bindUI() {
     // SAFE BINDINGS: optional chaining (?.) so nothing breaks on non-app pages.
     $("open-profile")?.addEventListener("click", () => openDrawer("profile"));
-    $("open-stats")?.addEventListener("click", () => openDrawer("stats"));
+    $("open-stats")?.addEventListener("click", () => {
+        renderInsights();
+        openDrawer("stats");
+    });
     $("open-settings")?.addEventListener("click", () => openDrawer("settings"));
     $("open-info")?.addEventListener("click", () => openDrawer("info"));
     $("theme-toggle")?.addEventListener("click", theme.toggle);
@@ -177,11 +191,16 @@ function bindUI() {
     $("pfp-upload")?.addEventListener("change", handleProfilePictureChange);
 
     setupFileIntake();
+    // Delegated: the empty state's markup is swapped in and out.
+    document.addEventListener("click", (event) => {
+        if (event.target.closest("[data-open-sample]")) openSampleChat();
+    });
 
     // Search
     $("sidebar-chat-search")?.addEventListener("input", (event) => filterSidebarChats(event.target.value));
     $("search-toggle")?.addEventListener("click", toggleSearch);
     $("search-close")?.addEventListener("click", toggleSearch);
+    resultsList.bind();
     $("search-up")?.addEventListener("click", () => navSearch("up"));
     $("search-down")?.addEventListener("click", () => navSearch("down"));
     $("live-search")?.addEventListener("input", handleSearchInput);
@@ -276,6 +295,8 @@ function bindUI() {
     });
     document.addEventListener("chatlume:show-chat", () => gallery.dismiss({ restoreFocus: false }));
     onAnonymizeChange(() => gallery.refresh());
+    onAnonymizeChange(refreshInsights);
+    document.addEventListener("chatlume:chat-changed", refreshInsights);
     $("anonymize-toggle")?.addEventListener("click", () => toggleAnonymize());
     $("anonymize-banner-off")?.addEventListener("click", () => toggleAnonymize(false));
     $("scroll-latest")?.addEventListener("click", jumpToBottom);
@@ -341,6 +362,7 @@ function bindUI() {
     // Message list
     $("viewport")?.addEventListener("scroll", handleViewportScroll);
     $("message-list")?.addEventListener("click", handleMessageListClick);
+    voice.bind();
     document.addEventListener("click", (event) => {
         handleDocumentClick(event);
         if (isSenderFilterDropdownOpen()) {
@@ -417,38 +439,3 @@ function handleEscape() {
     if (closeAllDrawers()) popOverlayState();
 }
 
-// ── PWA install ─────────────────────────────────────────────────────────────
-
-let deferredPrompt;
-
-/** Shows the sidebar "Install app" button once the browser offers a prompt. */
-function setupPWAInstall() {
-    window.addEventListener("beforeinstallprompt", (e) => {
-        e.preventDefault();
-        deferredPrompt = e;
-        const installBtn = $("install-pwa");
-        if (installBtn) {
-            installBtn.hidden = false;
-            installBtn.addEventListener("click", async () => {
-                // site.js shows an install card from the same event; whichever
-                // the user takes first consumes the prompt, so calling it again
-                // rejects. Fail quietly rather than throwing.
-                if (!deferredPrompt) {
-                    installBtn.hidden = true;
-                    return;
-                }
-                try {
-                    deferredPrompt.prompt();
-                    const { outcome } = await deferredPrompt.userChoice;
-                    if (outcome === "accepted") {
-                        installBtn.hidden = true;
-                    }
-                } catch (err) {
-                    installBtn.hidden = true;
-                } finally {
-                    deferredPrompt = null;
-                }
-            }, { once: true });
-        }
-    });
-}

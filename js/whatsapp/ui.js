@@ -8,12 +8,12 @@
  * these read `state` only for counts and flags.
  * ============================================================================
  */
-import { $, q, escapeHtml, replayClass } from "../shared/dom.js?v=1.10.1";
-import { createConfirmSheet } from "../shared/confirm-sheet.js?v=1.10.1";
-import { pushOverlayState } from "../shared/history.js?v=1.10.1";
-import { createToast } from "../shared/toast.js?v=1.10.1";
-import { animateStatsIn } from "../shared/stats-panel.js?v=1.10.1";
-import { state } from "./state.js?v=1.10.1";
+import { $, q, escapeHtml, replayClass } from "../shared/dom.js?v=1.11.0";
+import { createConfirmSheet } from "../shared/confirm-sheet.js?v=1.11.0";
+import { createDrawers } from "../shared/drawers.js?v=1.11.0";
+import { createToast } from "../shared/toast.js?v=1.11.0";
+import { animateStatsIn } from "../shared/stats-panel.js?v=1.11.0";
+import { state } from "./state.js?v=1.11.0";
 
 export const showToast = createToast("toast");
 
@@ -23,27 +23,16 @@ export const isMobileLayout = () => window.innerWidth <= MOBILE_BREAKPOINT;
 
 // ── Drawers ─────────────────────────────────────────────────────────────────
 
-export function openDrawer(id) {
-    $(`${id}-drawer`)?.classList.add("open");
-    pushOverlayState(`drawer-${id}`);
-    if (id === "stats") {
+const drawers = createDrawers({
+    onOpen(id) {
+        if (id !== "stats") return;
         animateStatsIn(
             [["stat-total", state.messageOnlyCount], ["stat-media", state.mediaCount]],
-            "#stats-list .progress-val"
+            "#insights .progress-val"
         );
     }
-}
-
-export function closeDrawer(id) {
-    $(`${id}-drawer`)?.classList.remove("open");
-}
-
-/** Closes every drawer but the one owning `keepOverlay`; true if any closed. */
-export function closeAllDrawers(keepOverlay = "") {
-    const open = [...document.querySelectorAll(".drawer.open")].filter((drawer) => `drawer-${drawer.id.replace(/-drawer$/, "")}` !== keepOverlay);
-    open.forEach((drawer) => drawer.classList.remove("open"));
-    return open.length > 0;
-}
+});
+export const { init: initDrawers, open: openDrawer, close: closeDrawer, closeAll: closeAllDrawers } = drawers;
 
 // ── Sidebar ─────────────────────────────────────────────────────────────────
 

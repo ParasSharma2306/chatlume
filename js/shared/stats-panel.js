@@ -2,51 +2,34 @@
  * ============================================================================
  * Analytics drawer
  * ============================================================================
- * Message / media totals, per-sender share bars and the top-12 emoji grid.
- * The markup is the same on both viewers; only element ids and the noun in
- * the empty-state copy ("chat" vs "conversation") differ.
+ * Message / media totals and the top-12 emoji grid; the figures and charts
+ * below them come from insights-panel.js. The markup is the same on both
+ * viewers; only element ids and the noun in the empty-state copy differ.
  * ============================================================================
  */
-import { $, escapeHtml, prefersReducedMotion } from "./dom.js?v=1.10.1";
+import { $, escapeHtml, prefersReducedMotion } from "./dom.js?v=1.11.0";
 
 /**
  * @param {Object} options
- * @param {Object} options.ids     { total, media, list, grid }
- * @param {Object} options.stats   { messageCount, mediaCount, senderStats, emojiStats }
+ * @param {Object} options.ids     { total, media, empty, grid }
+ * @param {Object} options.stats   { messageCount, mediaCount, emojiStats }
  * @param {string} [options.noun]  "chat" or "conversation" for the empty copy.
- * @param {Function} [options.nameFor]  Display name for a sender (Anonymize mode).
  */
-export function renderStatsPanel({ ids, stats, noun = "chat", nameFor = (name) => name }) {
-    const { messageCount, mediaCount, senderStats, emojiStats } = stats;
+export function renderStatsPanel({ ids, stats, noun = "chat" }) {
+    const { messageCount, mediaCount, emojiStats } = stats;
 
     const totalEl = $(ids.total);
     if (totalEl) totalEl.innerText = messageCount.toLocaleString();
     const mediaEl = $(ids.media);
     if (mediaEl) mediaEl.innerText = mediaCount.toLocaleString();
 
-    const list = $(ids.list);
-    if (list && !messageCount) {
-        list.innerHTML = `
+    const empty = $(ids.empty);
+    if (empty) {
+        empty.innerHTML = messageCount ? "" : `
             <div class="drawer-empty">
                 <i class="ph-duotone ph-chart-bar" aria-hidden="true"></i>
                 <p>Load a ${noun} and this fills up with who talks most, when, and how often.</p>
             </div>`;
-    } else if (list) {
-        const sorted = Object.entries(senderStats).sort((a, b) => b[1] - a[1]);
-        list.innerHTML = sorted.map(([name, count]) => {
-            const pct = messageCount ? ((count / messageCount) * 100).toFixed(1) : "0.0";
-            return `
-                <div class="stat-row">
-                    <div class="stat-header">
-                        <span class="stat-name">${escapeHtml(nameFor(name))}</span>
-                        <span class="stat-pct">${pct}% (${count})</span>
-                    </div>
-                    <div class="progress-bg">
-                        <div class="progress-val" style="width:${pct}%"></div>
-                    </div>
-                </div>
-            `;
-        }).join("");
     }
 
     const grid = $(ids.grid);
@@ -62,7 +45,7 @@ export function renderStatsPanel({ ids, stats, noun = "chat", nameFor = (name) =
         } else {
             grid.innerHTML = top12.map(([emoji, count]) => `
                 <div class="emoji-item">
-                    <span class="emoji-char">${emoji}</span>
+                    <span class="emoji-char">${escapeHtml(emoji)}</span>
                     <span class="emoji-count">${count.toLocaleString()}</span>
                 </div>
             `).join("");

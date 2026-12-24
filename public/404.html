@@ -2,21 +2,19 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://umami.parassharma.in; connect-src 'self' https://umami.parassharma.in; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://api.producthunt.com https://github.com https://avatars.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="color-scheme" content="dark light">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#00a884">
     <title>Page Not Found — ChatLume</title>
     <meta name="robots" content="noindex, nofollow">
     <link rel="icon" href="../assets/favicon.ico" sizes="any">
     <link rel="icon" href="../assets/logo-192.png" type="image/png">
-    <link rel="stylesheet" href="../css/style.css?v=1.10.1">
+    <link rel="stylesheet" href="../css/style.css?v=1.11.0">
+    <link rel="stylesheet" href="../css/icons.css?v=1.11.0">
+    <link rel="stylesheet" href="../css/site.css?v=1.11.0">
     <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-    <link rel="preconnect" href="https://cdn.jsdelivr.net">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/duotone/style.css">
     <script defer src="https://umami.parassharma.in/script.js" data-website-id="f3047984-3a15-4f29-8410-82a6d68f0746"></script>
     <style>
         body {
@@ -108,29 +106,9 @@
 
         .notfound { animation: cl-fade-up 0.6s cubic-bezier(0.19, 1, 0.22, 1) both; }
     </style>
-    <script>
-        // Apply the saved theme before first paint so light-theme users don't
-        // get a dark flash.
-        (function () {
-            try {
-                if (localStorage.getItem("chatlume-theme") === "light") {
-                    document.documentElement.setAttribute("data-boot-theme", "light");
-                }
-            } catch (e) {}
-        })();
-    </script>
-    <style>
-        html[data-boot-theme="light"] { background: #f8f9fa; }
-    </style>
 </head>
 <body class="landing-page">
-    <script>
-        (function () {
-            if (document.documentElement.getAttribute("data-boot-theme") === "light") {
-                document.body.classList.add("light-theme");
-            }
-        })();
-    </script>
+    <script src="../js/boot.js?v=1.11.0"></script>
 
     <div class="notfound">
         <div class="notfound-icon"><i class="ph-duotone ph-chat-teardrop-slash"></i></div>
@@ -145,6 +123,6 @@
         </div>
         <a class="home-btn" href="../index.html"><i class="ph ph-house"></i> Back to Home</a>
     </div>
-    <script src="../js/site.js?v=1.10.1" defer></script>
+    <script src="../js/site.js?v=1.11.0" defer></script>
 </body>
 </html>

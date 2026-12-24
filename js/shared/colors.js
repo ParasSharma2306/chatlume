@@ -7,7 +7,12 @@
  * ============================================================================
  */
 
-export const SENDER_COLORS = ["#e542a3", "#1f7aec", "#d44638", "#2ecc71", "#f39c12", "#9b59b6", "#3498db", "#1abc9c"];
+/**
+ * Two values per person, because no single one is readable on both a dark and
+ * a white bubble. Every pair keeps at least 4.5:1 (tests/shared.test.mjs).
+ */
+export const SENDER_COLORS = ["#ff7eb6", "#6cb4ff", "#ff8a7a", "#53d769", "#ffc04d", "#c99bff", "#5fd4ff", "#4fe0c0"];
+export const SENDER_COLORS_LIGHT = ["#c0267e", "#0b62c4", "#b3261e", "#1b7f3b", "#9a5b00", "#7b3fb0", "#0a6c99", "#08776a"];
 
 /**
  * Colour for `name`, memoised in `colorMap` (a plain object owned by the
@@ -23,3 +28,11 @@ export function colorForName(name, colorMap) {
     }
     return colorMap[name];
 }
+
+/** The light-theme partner of a colour from SENDER_COLORS. */
+export function lightColorFor(color) {
+    return SENDER_COLORS_LIGHT[SENDER_COLORS.indexOf(color)] || color;
+}
+
+/** Inline style for a name label; the stylesheet picks the value per theme. */
+export const senderColorStyle = (color) => `--sender:${color};--sender-light:${lightColorFor(color)}`;

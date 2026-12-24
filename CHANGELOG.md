@@ -2,6 +2,38 @@
 
 All notable changes to ChatLume. Versions match the `?v=` release token (see `scripts/bump-version.mjs`).
 
+## 1.11.0
+
+A new home page, a rebuilt Analytics drawer, an Instagram viewer that looks like Instagram, and viewers that load their code, fonts and images from ChatLume itself.
+
+### Added
+- **Sample chat.** "Try a sample chat" (home page, viewer, or `viewer.html?sample=1`) opens a made-up chat between Paras and Dikshita with photos, a voice note, a poll and a location. It is built in the browser and never stored.
+- **Analytics.** Per person: words, media, conversations started (after six quiet hours) and typical reply time. For the chat: busiest hours and weekdays, longest daily streak, "On this day", and a calendar for each year where any day opens in the chat. Every chart has its numbers in a table, works from the keyboard and respects Anonymize.
+- **Voice notes** have their real waveform, seeking (drag or arrow keys) and 1×, 1.5× and 2× speeds.
+- **Search results as a list**, each with sender, day and the words around the match. Search also ignores accents, and marks matches in names and file names.
+- **Markdown export** (`.md`) next to `.html` and `.zip`. HTML exports print cleanly.
+- **Calls, polls, locations, edited and deleted messages** are drawn as such in WhatsApp chats; unsent messages, calls and likes as quiet lines in Instagram ones.
+- The theme follows the device until you choose one.
+
+### Changed
+- **Home page** redesigned: the trailer up front, then a light you drag across a raw export to see it as a chat. The guides, policy and sponsors page share its navigation and footer.
+- **Instagram viewer**: joined-up runs of bubbles, avatars, time dividers, exact times on hover or tap, reactions on the bubble's edge.
+- The install card waits for a second visit. The Instagram viewer has an install button in its sidebar, as WhatsApp's does.
+
+### Privacy
+- The viewers load everything from ChatLume itself: zip.js, html2canvas, fonts, icons and the wallpaper used to come from CDNs, Google Fonts and GitHub. Every page has a Content Security Policy. The viewers' allows ChatLume and its own cookieless visit counter, and no other site.
+
+### Fixed
+- WhatsApp: French Android timestamps (`à`), iOS group events shown as a person, `You created group "A: B"`, ZIPs whose largest text file isn't the chat, right-to-left messages, `null` always shown as a missed call, a stray newline on the last message, and month-first guesses for 24-hour exports.
+- Instagram: a damaged file is reported instead of read as empty, a single `message_1.json` opens, messages without a timestamp aren't filed under 1970, and switching conversation no longer rebuilds the media index.
+- Text and buttons below WCAG AA contrast, sender names in the light theme, and attachment cards in Instagram's sent bubbles.
+- Drawers behave as dialogs: focus moves in and back, and what they cover can't be reached.
+- A photo that finished decoding after its chat was closed was attached to the next chat.
+- `sitemap.xml` and canonical links pointed at addresses that don't exist.
+
+### Tests
+- New unit suites for messages, insights, text, icons and pages, and a fourth browser phase. The browser suites now run side by side.
+
 ## 1.10.1
 
 Instagram reactions, and a release-token bump: 1.10.0 had been deployed twice, and the service worker serves each `?v=` file cache-first, so a browser that cached the first 1.10.0 kept those modules. 1.10.1 makes every browser fetch this release's files.

@@ -6,14 +6,17 @@ import { join } from "node:path";
 
 // CHROME_PATH overrides the macOS default (e.g. /usr/bin/google-chrome on Linux).
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const COMMAND_TIMEOUT_MS = 60000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launch({ port = 9333, shots = "./shots", profileRoot } = {}) {
+export async function launch({ port = Number(process.env.CDP_PORT) || 9333, shots = "./shots", profileRoot } = {}) {
     const profile = mkdtempSync(join(profileRoot || tmpdir(), "cl-chrome-"));
     mkdirSync(shots, { recursive: true });
     const proc = spawn(CHROME, [
         "--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
         "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio",
+        // Only this machine: a test run must not count as visits or fetch badges.
+        "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
         "--autoplay-policy=no-user-gesture-required", "--window-size=1280,860", "about:blank"
     ], { stdio: "ignore" });
     let version;
@@ -42,7 +45,12 @@ export async function launch({ port = 9333, shots = "./shots", profileRoot } = {
     };
     const send = (method, params = {}) => new Promise((resolve, reject) => {
         const n = ++id;
-        pending.set(n, { resolve, reject });
+        const timer = setTimeout(() => {
+            pending.delete(n);
+            reject(new Error(`${method} got no answer in ${COMMAND_TIMEOUT_MS / 1000}s`));
+        }, COMMAND_TIMEOUT_MS);
+        const settle = (finish) => (value) => { clearTimeout(timer); finish(value); };
+        pending.set(n, { resolve: settle(resolve), reject: settle(reject) });
         ws.send(JSON.stringify({ id: n, method, params }));
     });
     const on = (method, fn) => listeners.set(method, [...(listeners.get(method) || []), fn]);

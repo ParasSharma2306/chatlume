@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chatlume-v1.10.1';
+const CACHE_NAME = 'chatlume-v1.11.0';
 const OFFLINE_FALLBACK = 'index.html';
 // Scripts, modules and styles are addressed with a release token (`?v=`).
 // A page from one release therefore only ever asks for that release's files,
@@ -20,6 +20,27 @@ const ASSETS_TO_CACHE = [
     'public/how-to-export.html',
     'public/how-to-export-instagram.html',
     versioned('css/style.css'),
+    versioned('css/icons.css'),
+    versioned('css/instagram.css'),
+    versioned('css/anniversary.css'),
+    versioned('css/landing.css'),
+    versioned('css/site.css'),
+    versioned('css/viewer.css'),
+    versioned('assets/fonts/phosphor-regular.woff2'),
+    versioned('assets/fonts/phosphor-bold.woff2'),
+    versioned('assets/fonts/phosphor-fill.woff2'),
+    versioned('assets/fonts/phosphor-duotone.woff2'),
+    versioned('assets/fonts/inter-latin.woff2'),
+    versioned('assets/fonts/inter-latin-ext.woff2'),
+    versioned('assets/fonts/inter-cyrillic.woff2'),
+    versioned('assets/fonts/inter-cyrillic-ext.woff2'),
+    versioned('assets/fonts/inter-greek.woff2'),
+    versioned('assets/fonts/inter-greek-ext.woff2'),
+    versioned('assets/fonts/inter-vietnamese.woff2'),
+    versioned('assets/fonts/bricolage-latin.woff2'),
+    versioned('js/anniversary.js'),
+    versioned('js/boot.js'),
+    versioned('js/export-markdown.js'),
     versioned('js/export.js'),
     versioned('js/instagram.js'),
     versioned('js/instagram/anonymize-toggle.js'),
@@ -30,6 +51,7 @@ const ASSETS_TO_CACHE = [
     versioned('js/instagram/filter.js'),
     versioned('js/instagram/format.js'),
     versioned('js/instagram/gallery.js'),
+    versioned('js/instagram/insights.js'),
     versioned('js/instagram/media.js'),
     versioned('js/instagram/mojibake.js'),
     versioned('js/instagram/parser.js'),
@@ -46,6 +68,7 @@ const ASSETS_TO_CACHE = [
     versioned('js/instagram/ui.js'),
     versioned('js/instagram/wrapped-model.js'),
     versioned('js/instagram/wrapped.js'),
+    versioned('js/landing.js'),
     versioned('js/script.js'),
     versioned('js/settings.js'),
     versioned('js/shared/anonymize.js'),
@@ -53,6 +76,7 @@ const ASSETS_TO_CACHE = [
     versioned('js/shared/compat.js'),
     versioned('js/shared/confirm-sheet.js'),
     versioned('js/shared/dom.js'),
+    versioned('js/shared/drawers.js'),
     versioned('js/shared/drop-zone.js'),
     versioned('js/shared/emoji.js'),
     versioned('js/shared/gallery-model.js'),
@@ -61,36 +85,48 @@ const ASSETS_TO_CACHE = [
     versioned('js/shared/identity.js'),
     versioned('js/shared/import-records.js'),
     versioned('js/shared/long-press.js'),
+    versioned('js/shared/insights-panel.js'),
+    versioned('js/shared/insights.js'),
+    versioned('js/shared/install-button.js'),
     versioned('js/shared/lazy-media.js'),
     versioned('js/shared/media-modal.js'),
     versioned('js/shared/media-types.js'),
     versioned('js/shared/media-urls.js'),
     versioned('js/shared/reactions.js'),
     versioned('js/shared/safe-storage.js'),
+    versioned('js/shared/search-results.js'),
     versioned('js/shared/splash.js'),
     versioned('js/shared/stats-panel.js'),
     versioned('js/shared/text.js'),
     versioned('js/shared/theme.js'),
     versioned('js/shared/toast.js'),
     versioned('js/shared/virtual-list.js'),
+    versioned('js/shared/voice-note.js'),
     versioned('js/shared/zip.js'),
+    versioned('js/second-year.js'),
     versioned('js/site.js'),
     versioned('js/sponsors.js'),
     versioned('js/storage-worker.js'),
     versioned('js/storage.js'),
     versioned('js/support.js'),
+    versioned('js/vendor/html2canvas.js'),
+    versioned('js/vendor/zip.js'),
     versioned('js/whatsapp-parser.js'),
     versioned('js/whatsapp/anonymize-toggle.js'),
     versioned('js/whatsapp/anonymize.js'),
+    versioned('js/whatsapp/chat-entry.js'),
     versioned('js/whatsapp/date-jump.js'),
     versioned('js/whatsapp/file-picker.js'),
     versioned('js/whatsapp/filter.js'),
     versioned('js/whatsapp/format.js'),
     versioned('js/whatsapp/gallery.js'),
+    versioned('js/whatsapp/insights.js'),
     versioned('js/whatsapp/media.js'),
+    versioned('js/whatsapp/message-kind.js'),
     versioned('js/whatsapp/parser.js'),
     versioned('js/whatsapp/persistence.js'),
     versioned('js/whatsapp/render.js'),
+    versioned('js/whatsapp/sample.js'),
     versioned('js/whatsapp/search.js'),
     versioned('js/whatsapp/sidebar-search.js'),
     versioned('js/whatsapp/session.js'),
@@ -115,22 +151,9 @@ const ASSETS_TO_CACHE = [
     'assets/icon-192.png',
     'assets/icon-512.png',
     'assets/og-image.png',
-    'assets/brag-poster.jpg'
+    'assets/brag-poster.jpg',
+    'assets/wallpaper.svg'
 ];
-
-// Third-party files the viewers can't work without. Every URL is pinned to a
-// version, so a cached copy never goes stale and outlives releases. Without
-// this cache an installed app had no icons, and no ZIP reader, when offline.
-const CDN_CACHE = 'chatlume-cdn-v1';
-const PHOSPHOR = 'https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src';
-const CDN_ASSETS = [
-    'https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/+esm',
-    'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
-    'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap',
-    ...[['regular', 'Phosphor'], ['bold', 'Phosphor-Bold'], ['fill', 'Phosphor-Fill'], ['duotone', 'Phosphor-Duotone']]
-        .flatMap(([weight, font]) => [`${PHOSPHOR}/${weight}/style.css`, `${PHOSPHOR}/${weight}/${font}.woff2`])
-];
-const CDN_HOSTS = new Set(['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com']);
 
 // Install: cache core assets. The new worker then *waits* until the page asks
 // it to take over (see the message handler) or every tab has closed. Taking
@@ -146,9 +169,7 @@ self.addEventListener('install', (event) => {
             return Promise.all(
                 ASSETS_TO_CACHE.map((asset) => cache.add(asset).catch(() => {}))
             );
-        }).then(() => Promise.all(
-            CDN_ASSETS.map((url) => handleCdn(url).catch(() => {}))
-        ))
+        })
     );
 });
 
@@ -166,7 +187,7 @@ self.addEventListener('activate', (event) => {
         caches.keys()
             .then((cacheNames) => Promise.all(
                 cacheNames
-                    .filter((cacheName) => cacheName !== CACHE_NAME && cacheName !== CDN_CACHE)
+                    .filter((cacheName) => cacheName !== CACHE_NAME)
                     .map((cacheName) => caches.delete(cacheName))
             ))
             .then(() => self.clients.claim())
@@ -191,28 +212,11 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    if (CDN_HOSTS.has(new URL(request.url).hostname)) {
-        event.respondWith(handleCdn(request.url).catch(() => Response.error()));
-        return;
-    }
+    // Badges, sponsor avatars and the page counter aren't ours to cache.
+    if (new URL(request.url).origin !== self.location.origin) return;
 
     event.respondWith(handleAsset(request));
 });
-
-/**
- * Cache first for pinned third-party files. Fetched with CORS (all of these
- * hosts allow it) whatever the page's request mode, because an opaque response
- * can't be checked for success and counts heavily against the storage quota.
- */
-async function handleCdn(url) {
-    const cache = await caches.open(CDN_CACHE);
-    const cached = await cache.match(url, { ignoreVary: true });
-    if (cached) return cached;
-
-    const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
-    if (response.ok) await cache.put(url, response.clone()).catch(() => {});
-    return response;
-}
 
 /** Same-origin script/style URLs carrying the release token. */
 function isVersionedAsset(request) {

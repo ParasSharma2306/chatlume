@@ -40,12 +40,23 @@ for (let i = 0; i < 50; i++) {
     try { await fetch("http://127.0.0.1:8765/public/viewer.html"); break; } catch { await new Promise((r) => setTimeout(r, 100)); }
 }
 
-let failed = 0;
-for (const phase of phases) {
-    console.log(`\n── ${phase} ──`);
-    const run = spawnSync(process.execPath, [join(here, phase)], { stdio: "inherit", cwd: here });
-    if (run.status !== 0) failed += 1;
-}
+// Each phase drives its own Chrome (own port and profile), so they run side by
+// side; a phase's output is printed in one piece when it ends.
+// The longest suites are split where nothing is shared.
+const PARTS = { "phase2.mjs": ["wa", "wa-huge", "ig"], "phase4.mjs": ["site", "day", "year"] };
+const runs = phases.flatMap((phase) => (PARTS[phase] || [""]).map((part) => ({ phase, part })));
+const statuses = await Promise.all(runs.map(({ phase, part }, index) => new Promise((done) => {
+    const started = Date.now();
+    const run = spawn(process.execPath, [join(here, phase)], { cwd: here, env: { ...process.env, CDP_PORT: String(9333 + index), E2E_PART: part } });
+    let output = "";
+    run.stdout.on("data", (chunk) => { output += chunk; });
+    run.stderr.on("data", (chunk) => { output += chunk; });
+    run.on("close", (code) => {
+        console.log(`\n── ${phase} ${part} (${Math.round((Date.now() - started) / 1000)} s) ──\n${output.trimEnd()}`);
+        done(code);
+    });
+})));
+const failed = statuses.filter((code) => code !== 0).length;
 stop();
-console.log(failed ? `\n${failed} suite(s) failed` : `\nAll ${phases.length} suite(s) passed`);
+console.log(failed ? `\n${failed} suite(s) failed` : `\nAll ${runs.length} suite(s) passed`);
 process.exit(failed ? 1 : 0);

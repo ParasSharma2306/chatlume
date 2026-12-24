@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +65,7 @@ describe(`release token v${VERSION}`, () => {
             const specifiers = [
                 ...[...source.matchAll(/\bfrom\s+["']([^"']+)["']/g)].map((m) => m[1]),
                 ...[...source.matchAll(/\bimport\s+["']([^"']+)["']/g)].map((m) => m[1]),
+                ...[...source.matchAll(/\bimport\(\s*["']([^"']+)["']/g)].map((m) => m[1]),
                 ...[...source.matchAll(/new URL\(\s*["']([^"']+)["']/g)].map((m) => m[1])
             ].filter((specifier) => specifier.startsWith("./") || specifier.startsWith("../"));
             for (const specifier of specifiers) {
@@ -77,7 +79,12 @@ describe(`release token v${VERSION}`, () => {
         for (const file of JS_FILES) {
             assert.ok(cached.has(file), `${file} missing from ASSETS_TO_CACHE`);
         }
-        assert.ok(cached.has("css/style.css"));
+        for (const file of readdirSync(resolve(root, "css")).filter((name) => name.endsWith(".css")).map((name) => `css/${name}`)) {
+            assert.ok(cached.has(file), file);
+            for (const [, font] of read(file).matchAll(/url\("\.\.\/(assets\/fonts\/[^"?]+)\?v=/g)) {
+                assert.ok(cached.has(font), `${font} missing from ASSETS_TO_CACHE`);
+            }
+        }
         // and nothing versioned is listed without the helper
         assert.equal(sw.match(/'(?:js|css)\/[^']+\.(?:js|css)'\s*,/g), null, "untagged JS/CSS entry in ASSETS_TO_CACHE");
     });
@@ -93,15 +100,12 @@ describe(`release token v${VERSION}`, () => {
     });
 
     test("bump script targets every file that carries the version", () => {
-        const script = read("scripts/bump-version.mjs");
-        for (const page of [...HTML_PAGES, "js/script.js", "js/instagram.js", "js/storage.js", "sw.js", "package.json"]) {
-            assert.ok(script.includes(`"${page}"`), `${page} not listed in bump-version.mjs`);
-        }
-        // Any module with a versioned import would be left on the old token by
-        // `npm run bump` if it were missing from the list.
-        for (const file of JS_FILES) {
-            if (!read(file).includes(`?v=${VERSION}`)) continue;
-            assert.ok(script.includes(`"${file}"`), `${file} carries the token but is not listed in bump-version.mjs`);
+        const listed = execFileSync(process.execPath, [resolve(root, "scripts/bump-version.mjs"), "--list"], { encoding: "utf8" })
+            .trim().split("\n");
+        // Anything that carries the token would be left on the old one by
+        // `npm run bump` if the script didn't find it.
+        for (const file of [...HTML_PAGES, ...JS_FILES.filter((name) => !name.startsWith("js/vendor/")), "css/style.css", "css/icons.css", "sw.js", "package.json", "README.md"]) {
+            assert.ok(listed.includes(file), `${file} is not covered by bump-version.mjs`);
         }
     });
 

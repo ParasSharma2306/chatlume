@@ -1,7 +1,10 @@
 <!DOCTYPE html> 
 <html lang="en"> 
 <head>     
-    <meta charset="UTF-8">     
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://umami.parassharma.in/script.js; connect-src 'self' blob: data: https://umami.parassharma.in/api/send; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="color-scheme" content="dark light">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">     
     <meta name="theme-color" content="#111b21">     
     <meta name="apple-mobile-web-app-capable" content="yes">     
@@ -11,12 +14,12 @@
     <meta name="author" content="ChatLume">
     <meta name="application-name" content="ChatLume">
     <meta name="robots" content="index, follow">
-    <link rel="canonical" href="https://chatlume.app/viewer">
+    <link rel="canonical" href="https://chatlume.app/public/viewer.html">
     <meta property="og:site_name" content="ChatLume">
     <meta property="og:title" content="Chat Viewer — ChatLume">
     <meta property="og:description" content="View WhatsApp and Instagram chat exports privately. 100% local, no uploads.">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://chatlume.app/viewer">
+    <meta property="og:url" content="https://chatlume.app/public/viewer.html">
     <meta property="og:image" content="https://chatlume.app/assets/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -29,42 +32,16 @@
     <meta name="twitter:image" content="https://chatlume.app/assets/og-image.png">     
     <link rel="icon" href="../assets/favicon.ico" sizes="any">
     <link rel="icon" href="../assets/logo-192.png" type="image/png">
-    <link rel="stylesheet" href="../css/style.css?v=1.10.1">
+    <link rel="stylesheet" href="../css/style.css?v=1.11.0">
+    <link rel="stylesheet" href="../css/icons.css?v=1.11.0">
+    <link rel="stylesheet" href="../css/viewer.css?v=1.11.0">
     <link rel="manifest" href="../manifest.json">     
     <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">     
-    <link rel="preconnect" href="https://cdn.jsdelivr.net">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/duotone/style.css">
-    <script type="module" src="../js/script.js?v=1.10.1"></script>
     <script defer src="https://umami.parassharma.in/script.js" data-website-id="f3047984-3a15-4f29-8410-82a6d68f0746"></script>
-    <script>
-        // Apply the saved theme before first paint. Without this the viewer
-        // painted its dark palette and then swapped to light at
-        // DOMContentLoaded, so every load flashed for light-theme users.
-        (function () {
-            try {
-                if (localStorage.getItem("chatlume-theme") === "light") {
-                    document.documentElement.setAttribute("data-boot-theme", "light");
-                }
-            } catch (e) {}
-        })();
-    </script>
-    <style>
-        html[data-boot-theme="light"] { background: #f8f9fa; }
-    </style>
+    <script type="module" src="../js/script.js?v=1.11.0"></script>
 </head> 
 <body>
-    <script>
-        (function () {
-            if (document.documentElement.getAttribute("data-boot-theme") === "light") {
-                document.body.classList.add("light-theme");
-            }
-        })();
-    </script>
+    <script src="../js/boot.js?v=1.11.0"></script>
 
     <nav class="app-nav">
         <a href="../index.html" class="back-home"><i class="ph ph-house"></i> Home</a>
@@ -121,6 +98,7 @@
                     </button>
                     <button class="btn-primary" id="load-chat" type="button">Load Chat</button>
                     <button class="btn-secondary upload-back" id="upload-back" type="button" hidden><i class="ph ph-arrow-left"></i> Back to open chat</button>
+                    <button class="btn-secondary try-sample" type="button" data-open-sample><i class="ph ph-chats-circle" aria-hidden="true"></i> Try a sample chat</button>
                     <div class="load-hint" id="load-hint">
                         You can also pick who you are after the chat opens.
                     </div>
@@ -128,7 +106,7 @@
                     <div class="privacy-pill">
                         <i class="ph-fill ph-shield-check"></i> 100% Local Processing. No Uploads.
                     </div>
-                    <div class="app-version-label" data-app-version>v1.10.1</div>
+                    <div class="app-version-label" data-app-version>v1.11.0</div>
                 </section>
                 <section class="chat-list hidden" id="chat-list-skeleton" aria-hidden="true">
                     <div class="chat-skeleton">
@@ -190,10 +168,10 @@
                             <span class="label">Media</span>                         
                         </div>                     
                     </div>                     
-                    <div class="section-label">EMOJI INSIGHTS</div>                     
-                    <div class="emoji-grid" id="emoji-grid"></div>                     
-                    <div class="section-label">ACTIVITY BREAKDOWN</div>                     
-                    <div class="stats-list" id="stats-list"></div>                 
+                    <div id="stats-empty"></div>
+                    <div id="insights"></div>
+                    <h3 class="section-label">Emojis</h3>
+                    <div class="emoji-grid" id="emoji-grid"></div>                 
                 </div>             
             </section>             
             <section class="drawer" id="settings-drawer" aria-label="Settings drawer">                 
@@ -203,7 +181,7 @@
                 </div>                 
                 <div class="drawer-scroll">                     
                     <div class="settings-group">                         
-                        <div class="section-label">TIME DISPLAY</div>                         
+                        <h3 class="section-label">Time display</h3>                         
                         <label class="setting-row" for="setting-time-format">                             
                             <span>                                 
                                 <strong>Time Format</strong>                                 
@@ -235,7 +213,7 @@
                         </label>                     
                     </div>                     
                     <div class="settings-group">                         
-                        <div class="section-label">DATE DISPLAY</div>                         
+                        <h3 class="section-label">Date display</h3>                         
                         <label class="setting-row" for="setting-date-format">                             
                             <span>                                 
                                 <strong>Date Format</strong>                                 
@@ -273,7 +251,7 @@
                         </label>                     
                     </div>                     
                     <div class="settings-group">                         
-                        <div class="section-label">EXPORT DATES</div>                         
+                        <h3 class="section-label">Export dates</h3>                         
                         <label class="setting-row" for="setting-date-order">                             
                             <span>                                 
                                 <strong>Date Order in Export</strong>                                 
@@ -300,7 +278,7 @@
                         </label>                     
                     </div>                     
                     <div class="settings-group">                         
-                        <div class="section-label">CHAT DISPLAY</div>
+                        <h3 class="section-label">Chat display</h3>
                         <label class="setting-row" id="identity-row" for="setting-identity" hidden>
                             <span><strong>You in This Chat</strong><small>Whose messages sit on the right.</small></span>
                             <select id="setting-identity"><option value="">Not set</option></select>
@@ -328,7 +306,7 @@
                         </label>
                     </div>
                     <div class="settings-group" id="storage-settings">
-                        <div class="section-label">PERSISTENT STORAGE</div>
+                        <h3 class="section-label">Persistent storage</h3>
                         <label class="setting-row" for="setting-persistent-storage">
                             <span>
                                 <strong>Persistent Storage</strong>
@@ -357,13 +335,9 @@
                     <div class="info-block">
                         <h3>About ChatLume</h3>
                         <p>ChatLume is a privacy-first WhatsApp chat viewer and analytics tool. It turns exported chats into a familiar interface with deep analytics while keeping processing fully inside your browser.</p>
-                        <p style="margin-top:8px;font-size:13px;color:var(--text-secondary)">Version 1.10.1 &nbsp;&middot;&nbsp; by <a href="https://parassharma.com" target="_blank" rel="noopener noreferrer" style="color:var(--primary)">Paras Sharma</a></p>
+                        <p style="margin-top:8px;font-size:13px;color:var(--text-secondary)">Version 1.11.0 &nbsp;&middot;&nbsp; by <a href="https://parassharma.com" target="_blank" rel="noopener noreferrer" style="color:var(--primary)">Paras Sharma</a></p>
                         <p style="font-size:13px;color:var(--text-secondary);margin-top:4px"><a href="mailto:hello@parassharma.com" style="color:var(--primary)">hello@parassharma.com</a></p>
-                        <div class="ph-badge-wrap" style="justify-content:flex-start;margin-top:16px">
-                            <a href="https://www.producthunt.com/products/chatlume?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-chatlume" target="_blank" rel="noopener noreferrer">
-                                <img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1228472&amp;theme=light&amp;t=1787313528828" alt="ChatLume - Shed light on your chats. | Product Hunt" width="250" height="54" loading="lazy" decoding="async">
-                            </a>
-                        </div>
+                        <p style="font-size:13px;color:var(--text-secondary);margin-top:4px"><a href="https://www.producthunt.com/products/chatlume" target="_blank" rel="noopener noreferrer" style="color:var(--primary)">ChatLume on Product Hunt</a></p>
                     </div>                                          
                     <div class="info-block">                         
                         <h3>Capabilities</h3>                         
@@ -373,7 +347,7 @@
                             <li><i class="ph-fill ph-image"></i> <strong>Memory-aware Media:</strong> Keeps ZIP attachments local and loads media only when it is needed.</li>                             
                             <li><i class="ph-fill ph-arrows-out-line-horizontal"></i> <strong>Sliding Message Window:</strong> Adds nearby messages as you scroll and drops older rendered content from the opposite side.</li>                             
                             <li><i class="ph-fill ph-sparkle"></i> <strong>ChatLume Wrapped:</strong> Extract emojis and hourly patterns to generate a personalized, shareable graphic.</li>                             
-                            <li><i class="ph-fill ph-chart-bar"></i> <strong>Analytics:</strong> View total counts, media usage, and per-sender conversation shares.</li>
+                            <li><i class="ph-fill ph-chart-bar"></i> <strong>Analytics:</strong> Who writes most, how quickly people reply, when the chat is busy, and a calendar where any day opens in the chat.</li>
                             <li><i class="ph-fill ph-images"></i> <strong>Media, Links and Docs:</strong> Photos, videos, links, documents and voice notes in one place (chat menu → Media, links and docs). Tap to open or play; long-press or right-click to jump to the message.</li>
                             <li><i class="ph-fill ph-mask-happy"></i> <strong>Anonymize:</strong> Swap names for "Person A", "Person B"… and hide numbers and emails before you screenshot or export (chat menu → Anonymize names).</li>                         
                         </ul>                     
@@ -451,6 +425,7 @@
                     <span id="search-counter" aria-live="polite"></span>                     
                     <button id="search-up" type="button" aria-label="Previous result"><i class="ph ph-caret-up"></i></button>
                     <button id="search-down" type="button" aria-label="Next result"><i class="ph ph-caret-down"></i></button>
+                    <button id="search-list-toggle" type="button" aria-label="Show results as a list" title="Show results as a list" aria-controls="search-results" aria-expanded="false" disabled><i class="ph ph-list-bullets" aria-hidden="true"></i></button>
                 </div>             
             </section>             
             <div class="anonymize-banner" id="anonymize-banner" role="status" hidden>
@@ -462,6 +437,7 @@
                 <i class="ph-bold ph-arrow-down" aria-hidden="true"></i>
             </button>
             <div class="viewport-wrap">
+                <div class="search-results" id="search-results" hidden></div>
                 <div class="search-empty" id="search-empty" hidden role="status">
                     <i class="ph-duotone ph-magnifying-glass"></i>
                     <h3>No messages matched</h3>
@@ -479,9 +455,10 @@
                         <span class="empty-hint"><i class="ph-fill ph-file-zip"></i> .zip keeps media</span>
                         <span class="empty-hint"><i class="ph-fill ph-shield-check"></i> Never uploaded</span>
                     </div>
-                    <a class="empty-cta" href="how-to-export.html">
-                        <i class="ph ph-question"></i> How to export a WhatsApp chat
-                    </a>
+                    <div class="empty-actions">
+                        <button type="button" class="empty-cta" data-open-sample><i class="ph ph-chats-circle" aria-hidden="true"></i> Try a sample chat</button>
+                        <a class="empty-cta" href="how-to-export.html"><i class="ph ph-question" aria-hidden="true"></i> How to export yours</a>
+                    </div>
                 </div>
                 <div class="message-list" id="message-list"></div>             
             </section>
@@ -598,6 +575,6 @@
         <div id="toast" aria-live="polite"></div>
 
     </div>
-    <script src="../js/site.js?v=1.10.1" defer></script>
+    <script src="../js/site.js?v=1.11.0" defer></script>
 </body>
 </html>

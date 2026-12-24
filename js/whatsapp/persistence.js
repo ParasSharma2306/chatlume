@@ -13,15 +13,15 @@
  * the dependency pointing one way (session → persistence).
  * ============================================================================
  */
-import * as storage from "../storage.js?v=1.10.1";
-import { $, escapeAttribute, escapeHtml } from "../shared/dom.js?v=1.10.1";
-import { formatBytes } from "../shared/media-types.js?v=1.10.1";
-import { readStored, removeStored, writeStored } from "../shared/safe-storage.js?v=1.10.1";
-import { STORAGE_KEYS, state } from "./state.js?v=1.10.1";
-import { display, shownTitle } from "./anonymize.js?v=1.10.1";
-import { askConfirm, isMobileLayout, setSidebarState, showToast } from "./ui.js?v=1.10.1";
-import { saveSettings, syncSettingsControls } from "./settings-store.js?v=1.10.1";
-import { filterSidebarChats } from "./sidebar-search.js?v=1.10.1";
+import * as storage from "../storage.js?v=1.11.0";
+import { $, escapeAttribute, escapeHtml } from "../shared/dom.js?v=1.11.0";
+import { formatBytes } from "../shared/media-types.js?v=1.11.0";
+import { readStored, removeStored, writeStored } from "../shared/safe-storage.js?v=1.11.0";
+import { STORAGE_KEYS, state } from "./state.js?v=1.11.0";
+import { display, shownTitle } from "./anonymize.js?v=1.11.0";
+import { askConfirm, isMobileLayout, setSidebarState, showToast } from "./ui.js?v=1.11.0";
+import { saveSettings, syncSettingsControls } from "./settings-store.js?v=1.11.0";
+import { filterSidebarChats } from "./sidebar-search.js?v=1.11.0";
 
 /**
  * Callbacks supplied by session.js:
@@ -36,7 +36,7 @@ export function isPersistentStorageEnabled() {
 
 // ── Boot ────────────────────────────────────────────────────────────────────
 
-export async function initPersistentStorage({ openFile, closeChat }) {
+export async function initPersistentStorage({ openFile, closeChat, reopenLast = true }) {
     hooks.openFile = openFile;
     hooks.closeChat = closeChat;
 
@@ -50,7 +50,7 @@ export async function initPersistentStorage({ openFile, closeChat }) {
 
     await loadStoredImports();
 
-    if (!state.settings.persistentStorage) return;
+    if (!state.settings.persistentStorage || !reopenLast) return;
     const lastId = readStored(STORAGE_KEYS.lastImport);
     const record = lastId ? state.storedImports.find((item) => item.id === lastId) : null;
     if (!record) return;

@@ -3,19 +3,29 @@
  * Light / dark theme
  * ============================================================================
  * Both viewers share one preference ("chatlume-theme" in localStorage, also
- * read by the static pages' site.js) and the same three effects: the
+ * read by the static pages' site.js and, before first paint, by boot.js).
+ * With nothing stored the viewer follows the system. Same three effects: the
  * `light-theme` body class, the toggle button's icon, and the browser's
  * theme-color meta tag. Only the toggle button differs per page, so the
  * controller takes its icon selector.
  * ============================================================================
  */
-import { q } from "./dom.js?v=1.10.1";
-import { readStored, writeStored } from "./safe-storage.js?v=1.10.1";
+import { q } from "./dom.js?v=1.11.0";
+import { readStored, removeStored, writeStored } from "./safe-storage.js?v=1.11.0";
 
 export const THEME_STORAGE_KEY = "chatlume-theme";
 
 /** Values for <meta name="theme-color"> so the browser chrome matches. */
 const THEME_COLORS = { light: "#f0f2f5", dark: "#111b21" };
+
+const isExplicit = (saved) => saved === "light" || saved === "dark";
+const lightQuery = () => (typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: light)") : null);
+const systemTheme = () => (lightQuery()?.matches ? "light" : "dark");
+
+/** What to show for a stored preference: an explicit choice wins over the system. */
+export function resolveTheme(saved, system) {
+    return isExplicit(saved) ? saved : system;
+}
 
 /**
  * @param {Object} options
@@ -35,18 +45,25 @@ export function createThemeController({ iconSelector }) {
         }
     }
 
-    /** Applies the saved preference. Defaults to dark. */
-    function applySaved() {
-        activeTheme = readStored(THEME_STORAGE_KEY) === "light" ? "light" : "dark";
-        document.body.classList.toggle("light-theme", activeTheme === "light");
+    function apply(theme) {
+        activeTheme = theme;
+        document.body.classList.toggle("light-theme", theme === "light");
         syncButton();
     }
 
+    /** Applies the saved preference, or the system's, and keeps following it. */
+    function applySaved() {
+        apply(resolveTheme(readStored(THEME_STORAGE_KEY), systemTheme()));
+        lightQuery()?.addEventListener?.("change", () => {
+            if (!isExplicit(readStored(THEME_STORAGE_KEY))) apply(systemTheme());
+        });
+    }
+
+    /** Switching back to what the system uses returns to following it. */
     function toggle() {
-        document.body.classList.toggle("light-theme");
-        activeTheme = document.body.classList.contains("light-theme") ? "light" : "dark";
-        writeStored(THEME_STORAGE_KEY, activeTheme);
-        syncButton();
+        apply(activeTheme === "light" ? "dark" : "light");
+        if (activeTheme === systemTheme()) removeStored(THEME_STORAGE_KEY);
+        else writeStored(THEME_STORAGE_KEY, activeTheme);
     }
 
     return {

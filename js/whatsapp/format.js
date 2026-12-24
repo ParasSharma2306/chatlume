@@ -15,8 +15,8 @@ import {
     parseDateLabel,
     parseTimestamp,
     resolveDateOrder
-} from "../whatsapp-parser.js?v=1.10.1";
-import { state } from "./state.js?v=1.10.1";
+} from "../whatsapp-parser.js?v=1.11.0";
+import { state } from "./state.js?v=1.11.0";
 
 /** Wraps `value` in the bracket style chosen in Settings. */
 export function applyBrackets(value, bracketStyle) {
@@ -116,10 +116,18 @@ export function inferDateOrder(dateLabels) {
     });
 }
 
-/** Ambiguous exports (every day ≤ 12) follow the browser locale. */
+/**
+ * Which order an ambiguous export (every day ≤ 12) gets. Month first needs both
+ * an American browser and a 12-hour clock in the file: plenty of people
+ * elsewhere browse in US English, but their phones write 24-hour times.
+ */
+export function tieBreakDateOrder(locale, sampleTime) {
+    return /^en-us/i.test(locale || "") && /\d[\s.\u202f\u00a0]*[ap]\.?\s?m/i.test(sampleTime || "") ? "MDY" : "DMY";
+}
+
 function getTieBreakDateOrder() {
-    const locale = Intl.DateTimeFormat().resolvedOptions().locale || "";
-    return locale.toLowerCase().startsWith("en-us") ? "MDY" : "DMY";
+    const sample = state.messages.find((entry) => entry.type === "msg");
+    return tieBreakDateOrder(Intl.DateTimeFormat().resolvedOptions().locale, sample?.rawTime);
 }
 
 /** Recomputes the inferred order from the loaded chat's date markers. */

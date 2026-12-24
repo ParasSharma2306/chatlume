@@ -338,7 +338,7 @@ describe("Instagram UI integration contracts", () => {
         assert.match(script, /\$\("ig-change-thread"\)\?\.addEventListener\("click"/);
         assert.match(script, /senderDropdown\.hidden = true;[\s\S]*setAttribute\("aria-expanded", "false"\)/);
         assert.match(script, /\[data-ig-setting\].*addEventListener\("change"/s);
-        assert.match(session, /setLoading\(true, "Opening ZIP"[\s\S]*?try \{\s*await yieldToPaint\(\)/,
+        assert.match(session, /setLoading\(true, [^;]*"Opening ZIP"[\s\S]*?try \{\s*await yieldToPaint\(\)/,
             "ZIP startup waits must be inside the error-handled loading flow");
         assert.match(session, /setLoading\(true, "Loading thread"[\s\S]*?try \{\s*await yieldToPaint\(\)/,
             "thread startup waits must be inside the finally-protected loading flow");
@@ -351,11 +351,11 @@ describe("Instagram UI integration contracts", () => {
             "the media helper must not statically fetch ZIP.js during viewer startup");
         assert.match(mediaUrls, /loadZip\(\)/, "ZIP.js is loaded only when media decoding is requested");
         const zip = readFileSync(new URL("../js/shared/zip.js", import.meta.url), "utf8");
-        assert.match(zip, /function loadZip\(\)[\s\S]*?import\(ZIP_JS_URL\)[\s\S]*?catch\(\(error\)/,
+        assert.match(zip, /function loadZip\(\)[\s\S]*?import\("\.\.\/vendor\/zip\.js\?v=[\s\S]*?catch\(\(error\)/,
             "the ZIP library should load lazily and surface fetch failures through the import flow");
         assert.match(session, /await loadZip\(\)/);
         const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-        assert.ok(sw.includes(zip.match(/ZIP_JS_URL = "([^"]+)"/)[1]), "the pinned ZIP.js URL is cached for offline use");
+        assert.ok(sw.includes("versioned('js/vendor/zip.js')"), "the bundled ZIP library is cached for offline use");
         assert.match(session, /showErrorState\(/);
         assert.match(session, /showEmptyThreadState\(/);
     });

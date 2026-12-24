@@ -10,12 +10,25 @@
     var reduceMotion = typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    function readTheme() {
+    var lightQuery = typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-color-scheme: light)") : null;
+
+    function systemTheme() {
+        return lightQuery && lightQuery.matches ? "light" : "dark";
+    }
+
+    function savedTheme() {
         try {
-            return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+            var saved = localStorage.getItem(THEME_KEY);
+            return saved === "light" || saved === "dark" ? saved : "";
         } catch (e) {
-            return "dark";
+            return "";
         }
+    }
+
+    /** An explicit choice wins; otherwise follow the system. */
+    function readTheme() {
+        return savedTheme() || systemTheme();
     }
 
     function paintTheme(theme) {
@@ -35,12 +48,24 @@
         // theme-color values); this only drives the marketing/content chrome.
         if (!document.querySelector("[data-theme-toggle]")) return;
 
-        paintTheme(readTheme());
+        var shown = readTheme();
+        paintTheme(shown);
+        if (lightQuery && lightQuery.addEventListener) {
+            lightQuery.addEventListener("change", function () {
+                if (savedTheme()) return;
+                shown = systemTheme();
+                paintTheme(shown);
+            });
+        }
         document.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
             btn.addEventListener("click", function () {
-                var next = readTheme() === "light" ? "dark" : "light";
-                try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
-                paintTheme(next);
+                shown = shown === "light" ? "dark" : "light";
+                try {
+                    // Back to what the system uses: go back to following it.
+                    if (shown === systemTheme()) localStorage.removeItem(THEME_KEY);
+                    else localStorage.setItem(THEME_KEY, shown);
+                } catch (e) {}
+                paintTheme(shown);
             });
         });
     }
@@ -116,22 +141,39 @@
         }, { passive: true });
     }
 
-    /** The homepage demo uses native autoplay; honor reduced-motion preferences. */
+    /** The trailer plays while it is on screen, unless motion is unwelcome. */
     function setupHeroVideo() {
         var video = document.querySelector("[data-hero-video]");
         if (!video) return;
-
-        // Keep the live media properties explicit for mobile Safari autoplay.
-        video.autoplay = true;
-        video.muted = true;
-        video.defaultMuted = true;
-        video.loop = true;
-        video.playsInline = true;
         if (reduceMotion) {
             video.autoplay = false;
-            video.removeAttribute("autoplay");
             video.pause();
+            return;
         }
+        if (!("IntersectionObserver" in window)) return;
+        var stoppedByViewer = false;
+        var ours = false;
+
+        video.muted = true;
+        video.addEventListener("pause", function () {
+            if (!ours) stoppedByViewer = true;
+            ours = false;
+        });
+        video.addEventListener("play", function () { stoppedByViewer = false; });
+        new IntersectionObserver(function (entries) {
+            if (entries[0].isIntersecting) {
+                if (!stoppedByViewer) video.play().catch(function () {});
+            } else if (!video.paused) {
+                ours = true;
+                video.pause();
+            }
+        }, { threshold: 0.25 }).observe(video);
+    }
+
+    function setupYear() {
+        document.querySelectorAll("[data-year]").forEach(function (el) {
+            el.textContent = String(new Date().getFullYear());
+        });
     }
 
     /** Marks the nav link matching the current page. */
@@ -257,6 +299,19 @@
     }
 
     var DISMISS_KEY = "chatlume-install-dismissed";
+    var VISITED_KEY = "chatlume-visited";
+
+    /** Whether this browser was here on an earlier day; notes today if not. */
+    function isReturning() {
+        try {
+            var today = new Date().toDateString();
+            var first = localStorage.getItem(VISITED_KEY);
+            if (!first) localStorage.setItem(VISITED_KEY, today);
+            return Boolean(first) && first !== today;
+        } catch (e) {
+            return false;
+        }
+    }
 
     /** Dismissible "Install ChatLume" card, shown only when the browser offers it. */
     function setupInstallPrompt() {
@@ -265,6 +320,9 @@
         try {
             if (localStorage.getItem(DISMISS_KEY)) return;
         } catch (e) {}
+
+        // Someone on a first visit hasn't seen what they would be installing.
+        var returning = isReturning();
 
         // Already running as an installed app — nothing to offer.
         if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return;
@@ -280,7 +338,7 @@
             // Chrome's mini-infobar is replaced by our own card.
             event.preventDefault();
             deferred = event;
-            show();
+            if (returning) show();
         });
 
         window.addEventListener("appinstalled", function () {
@@ -337,15 +395,48 @@
         }
     }
 
+    /**
+     * 10 February 2027 and the year after it, by the visitor's own clock. Before
+     * and after, this is a date comparison and nothing else is fetched. A page
+     * left open the night before gets a timer. On localhost, ?candle shows the
+     * day itself and ?light=200 the 200th day of the year that follows.
+     */
+    function setupAnniversary() {
+        if (!document.querySelector(".landing-nav")) return;
+        var opens = new Date(2027, 1, 10).getTime();
+        var closes = new Date(2027, 1, 11).getTime();
+        var yearEnds = new Date(2028, 1, 10).getTime();
+        var now = Date.now();
+        var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+        var preview = local && /[?&]candle\b/.test(location.search);
+        var light = local && location.search.match(/[?&]light(?:=(\d+))?(?:&|$)/);
+
+        function begin() {
+            if (!preview && Date.now() >= closes) return;
+            import("./anniversary.js?v=1.11.0").then(function (anniversary) {
+                return anniversary.celebrate({ home: document.body.classList.contains("home") });
+            }).catch(function (error) { console.warn(error); });
+        }
+
+        if (light || (!preview && now >= closes && now < yearEnds)) {
+            import("./second-year.js?v=1.11.0").then(function (year) {
+                return year.hideLight(light && light[1] ? Number(light[1]) : undefined);
+            }).catch(function (error) { console.warn(error); });
+        } else if (preview || (now >= opens && now < closes)) begin();
+        else if (now < opens && opens - now < 86400000) setTimeout(begin, opens - now + 50);
+    }
+
     function init() {
         setupTheme();
         setupReveals();
         setupToTop();
         setupTapFeedback();
         setupHeroVideo();
+        setupYear();
         setupActiveNav();
         setupServiceWorker();
         setupInstallPrompt();
+        setupAnniversary();
     }
 
     if (document.readyState === "loading") {

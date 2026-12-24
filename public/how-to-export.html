@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://umami.parassharma.in; connect-src 'self' https://umami.parassharma.in; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://api.producthunt.com https://github.com https://avatars.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="color-scheme" content="dark light">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#00a884">
     <title>How to Export WhatsApp & Instagram Chats — ChatLume</title>
@@ -9,27 +12,22 @@
     <meta name="author" content="Paras Sharma">
     <meta name="application-name" content="ChatLume">
     <meta name="robots" content="index, follow">
-    <link rel="canonical" href="https://chatlume.app/how-to-export">
+    <link rel="canonical" href="https://chatlume.app/public/how-to-export.html">
     <meta property="og:site_name" content="ChatLume">
     <meta property="og:title" content="How to Export Chats – ChatLume">
     <meta property="og:description" content="Step-by-step guide to export WhatsApp and Instagram chats for private viewing.">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://chatlume.app/how-to-export">
+    <meta property="og:url" content="https://chatlume.app/public/how-to-export.html">
     <meta property="og:image" content="https://chatlume.app/assets/icon-512.png">
     <meta property="og:image:alt" content="ChatLume app icon">
     <meta name="twitter:card" content="summary">
     <link rel="icon" href="../assets/favicon.ico" sizes="any">
     <link rel="icon" href="../assets/logo-192.png" type="image/png">
-    <link rel="stylesheet" href="../css/style.css?v=1.10.1">
+    <link rel="stylesheet" href="../css/style.css?v=1.11.0">
+    <link rel="stylesheet" href="../css/icons.css?v=1.11.0">
+    <link rel="stylesheet" href="../css/site.css?v=1.11.0">
     <link rel="manifest" href="../manifest.json">
     <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-    <link rel="preconnect" href="https://cdn.jsdelivr.net">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/duotone/style.css">
     <script defer src="https://umami.parassharma.in/script.js" data-website-id="f3047984-3a15-4f29-8410-82a6d68f0746"></script>
     <style>
         .export-page { max-width: 760px; margin: 60px auto; padding: 0 20px 80px; }
@@ -159,35 +157,19 @@
             .platform-heading { font-size: 19px; }
         }
     </style>
-    <script>
-        // Apply the saved theme before first paint so light-theme users don't
-        // get a dark flash.
-        (function () {
-            try {
-                if (localStorage.getItem("chatlume-theme") === "light") {
-                    document.documentElement.setAttribute("data-boot-theme", "light");
-                }
-            } catch (e) {}
-        })();
-    </script>
-    <style>
-        html[data-boot-theme="light"] { background: #f8f9fa; }
-    </style>
 </head>
 <body class="page-layout">
-    <script>
-        (function () {
-            if (document.documentElement.getAttribute("data-boot-theme") === "light") {
-                document.body.classList.add("light-theme");
-            }
-        })();
-    </script>
+    <script src="../js/boot.js?v=1.11.0"></script>
 
-    <nav class="landing-nav">
-        <a class="logo" href="../index.html"><img src="../assets/logo-64.png" alt="ChatLume"> ChatLume</a>
+    <nav class="landing-nav" aria-label="Main">
+        <a class="logo" href="../index.html"><img src="../assets/logo-64.png" alt=""> ChatLume</a>
         <div class="nav-links">
-            <a href="viewer.html">WhatsApp</a>
-            <a href="instagram-viewer.html">Instagram</a><a href="../sponsors.html">Sponsors</a><button type="button" class="nav-theme-toggle" data-theme-toggle aria-label="Toggle theme"><i class="ph ph-moon-stars"></i></button></div>
+            <a href="../public/viewer.html">WhatsApp</a>
+            <a href="../public/instagram-viewer.html">Instagram</a>
+            <a class="nav-optional" href="../public/how-to-export.html">Export guide</a>
+            <a class="nav-optional" href="../sponsors.html">Sponsors</a>
+            <button type="button" class="nav-theme-toggle" data-theme-toggle aria-label="Toggle theme"><i class="ph ph-moon-stars" aria-hidden="true"></i></button>
+        </div>
     </nav>
 
     <div class="export-page">
@@ -289,39 +271,36 @@
         </div>
     </div>
 
-    <footer class="landing-footer" style="padding: 60px 20px 40px; border-top: 1px solid var(--border); margin-top: 40px; background: var(--bg-sidebar);">
-    <div style="max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px;">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 40px;">
-            <div style="flex: 1; min-width: 200px;">
-                <div class="footer-brand">
-                    <img class="brand-mark" src="../assets/logo-64.png" alt="">
-                    <span class="brand-name">ChatLume</span>
-                </div>
-                <p style="color: var(--text-secondary); font-size: 14px; line-height: 1.5; margin: 0;">Privacy-first chat viewer and analytics tool. No uploads, completely local.</p>
+    <footer class="landing-footer">
+        <div class="footer-inner">
+            <div class="footer-about">
+                <a class="footer-brand" href="../index.html"><img class="brand-mark" src="../assets/logo-64.png" alt=""><span class="brand-name">ChatLume</span></a>
+                <p>Reads your WhatsApp and Instagram exports in your browser. Nothing is uploaded.</p>
             </div>
-            <div style="flex: 1; min-width: 150px;">
-                <h4 style="color: var(--text-primary); font-size: 15px; margin: 0 0 16px 0; font-weight: 600;">Guides</h4>
-                <div style="display: flex; flex-direction: column; gap: 12px;">
-                    <a href="../public/how-to-use.html" style="color: var(--text-secondary); text-decoration: none; font-size: 14px; transition: color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'">How to use ChatLume</a>
-                    <a href="../public/how-to-export.html" style="color: var(--text-secondary); text-decoration: none; font-size: 14px; transition: color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'">Export WhatsApp chat</a>
-                    <a href="../public/how-to-export-instagram.html" style="color: var(--text-secondary); text-decoration: none; font-size: 14px; transition: color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'">Export Instagram DMs</a>
-                </div>
-            </div>
-            <div style="flex: 1; min-width: 150px;">
-                <h4 style="color: var(--text-primary); font-size: 15px; margin: 0 0 16px 0; font-weight: 600;">Legal & Contact</h4>
-                <div style="display: flex; flex-direction: column; gap: 12px;">
-                    <a href="../privacy.html" style="color: var(--text-secondary); text-decoration: none; font-size: 14px; transition: color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'">Privacy Policy</a>
-                    <a href="mailto:hello@parassharma.com" style="color: var(--text-secondary); text-decoration: none; font-size: 14px; transition: color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'">Contact Support</a>
-                    <a href="https://parassharma.com" target="_blank" rel="noopener noreferrer" style="color: var(--text-secondary); text-decoration: none; font-size: 14px; transition: color 0.2s;" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text-secondary)'">Developer Portfolio</a>
-                </div>
-            </div>
+            <nav class="footer-col" aria-label="Viewers">
+                <h2>Open a chat</h2>
+                <a href="../public/viewer.html">WhatsApp viewer</a>
+                <a href="../public/instagram-viewer.html">Instagram viewer</a>
+                <a href="../public/viewer.html?sample=1">Sample chat</a>
+            </nav>
+            <nav class="footer-col" aria-label="Guides">
+                <h2>Guides</h2>
+                <a href="../public/how-to-use.html">Using ChatLume</a>
+                <a href="../public/how-to-export.html">Export a WhatsApp chat</a>
+                <a href="../public/how-to-export-instagram.html">Export Instagram DMs</a>
+                <a href="../public/how-it-works.html">How it works</a>
+            </nav>
+            <nav class="footer-col" aria-label="About">
+                <h2>About</h2>
+                <a href="../privacy.html">Privacy policy</a>
+                <a href="../sponsors.html">Sponsors</a>
+                <a href="https://github.com/ParasSharma2306/chatlume" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+                <a href="mailto:hello@parassharma.com">Contact</a>
+            </nav>
         </div>
-        <div style="text-align: center; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 24px;">
-            <p style="color: var(--text-secondary); font-size: 13px; margin: 0;">Made by <a href="https://parassharma.com" target="_blank" rel="noopener noreferrer" style="color: inherit;">Paras Sharma</a> &middot; Open source under the <a href="https://github.com/ParasSharma2306/chatlume/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" style="color: inherit;">MIT License</a> &middot; <a href="https://github.com/ParasSharma2306/chatlume" target="_blank" rel="noopener noreferrer" style="color: inherit;">Source on GitHub</a></p>
-        </div>
-    </div>
-</footer>
-    <script src="../js/site.js?v=1.10.1" defer></script>
+        <p class="footer-legal">© <span data-year>2026</span> <a href="https://parassharma.com" target="_blank" rel="noopener noreferrer">Paras Sharma</a>. Open source under the <a href="https://github.com/ParasSharma2306/chatlume/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>. Not affiliated with WhatsApp, Instagram or Meta.</p>
+    </footer>
+    <script src="../js/site.js?v=1.11.0" defer></script>
     <button type="button" class="to-top" data-to-top aria-label="Back to top"><i class="ph ph-arrow-up"></i></button>
 </body>
 </html>

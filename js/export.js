@@ -1,5 +1,5 @@
 /**
- * ChatLume HTML Export (v1.10.1)
+ * ChatLume HTML Export (v1.11.0)
  *
  * Builds a self-contained, themed HTML document from already-parsed message
  * data. Exports can be downloaded as a standalone HTML file or as a ZIP
@@ -20,11 +20,13 @@
  *     { type: "date",   label }
  *     { type: "system", text }
  *     { type: "msg", sender, time, isMe, color, text,
- *       media: [{ kind, name }], shareLink?, shareText?, reactions? }
+ *       media: [{ kind, name }], shareLink?, shareText?, reactions?,
+ *       edited?, note? }   note: a line about a message, not its words
  */
-import { describeReactionGroup, groupReactions } from './shared/reactions.js?v=1.10.1';
-import { buildRichText, safeHttpUrl } from './shared/text.js?v=1.10.1';
-import { loadZip } from './shared/zip.js?v=1.10.1';
+import { lightColorFor } from './shared/colors.js?v=1.11.0';
+import { describeReactionGroup, groupReactions } from './shared/reactions.js?v=1.11.0';
+import { buildRichText, safeHttpUrl } from './shared/text.js?v=1.11.0';
+import { loadZip } from './shared/zip.js?v=1.11.0';
 
 export async function exportChatAsHTML({
   filename,
@@ -37,14 +39,13 @@ export async function exportChatAsHTML({
   messages = [],
 } = {}) {
   const today = new Date();
-  const dateStamp = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
-  const baseFilename = `chatlume-${filenameSlug(title) || 'export'}-${dateStamp}`;
+  const baseFilename = exportBaseName(title, today);
   const buildDocument = (mediaPaths) =>
     buildExportDocument({ theme, colorScheme, title, messageCount, messages, today, mediaPaths });
 
   if (!includeAttachments) {
     const html = buildDocument(new Map());
-    triggerDownload(new Blob([html], { type: 'text/html;charset=utf-8' }), filename || `${baseFilename}.html`);
+    downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), filename || `${baseFilename}.html`);
     return { attachmentCount: 0, failedCount: 0 };
   }
 
@@ -55,7 +56,7 @@ export async function exportChatAsHTML({
     const { mediaPaths, failedCount } = await addExportMedia(zip, zipWriter, messages, mediaStore);
     await zipWriter.add('index.html', new zip.TextReader(buildDocument(mediaPaths)));
     const archive = await zipWriter.close();
-    triggerDownload(archive, filename || `${baseFilename}.zip`);
+    downloadBlob(archive, filename || `${baseFilename}.zip`);
     return { attachmentCount: mediaPaths.size, failedCount };
   } catch (error) {
     await zipWriter.close().catch(() => {});
@@ -101,6 +102,11 @@ async function addExportMedia(zip, zipWriter, messages, mediaStore) {
   }
 
   return { mediaPaths, failedCount: failed.size };
+}
+
+/** "chatlume-weekend-hikers-2026-12-24", without an extension. */
+export function exportBaseName(title, date = new Date()) {
+  return `chatlume-${filenameSlug(title) || 'export'}-${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
 
 /** A chat title reduced to something every file system accepts. */
@@ -154,7 +160,8 @@ function buildExportDocument({ theme, colorScheme, title, messageCount, messages
     hour: '2-digit', minute: '2-digit',
   });
 
-  const body = renderMessages(messages, theme, mediaPaths);
+  const shown = isLight ? messages.map((item) => (item?.color ? { ...item, color: lightColorFor(item.color) } : item)) : messages;
+  const body = renderMessages(shown, theme, mediaPaths);
   const includedCount = mediaPaths.size;
   const hasMedia = messages.some((item) => item?.media?.length);
   const mediaNotice = includedCount
@@ -166,6 +173,7 @@ function buildExportDocument({ theme, colorScheme, title, messageCount, messages
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
 <title>ChatLume Export — ${escapeHtml(title)}</title>
 <style>${exportStyles(isIg, isLight)}</style>
 </head>
@@ -206,7 +214,7 @@ function renderMessages(messages, theme, mediaPaths) {
     }
 
     if (item.type === 'system') {
-      out.push(`      <div class="ce-system">${renderText(item.text || '', theme)}</div>`);
+      out.push(`      <div class="ce-system" dir="auto">${renderText(item.text || '', theme)}</div>`);
       lastSender = null;
       continue;
     }
@@ -215,13 +223,14 @@ function renderMessages(messages, theme, mediaPaths) {
     const isFirst = item.sender !== lastSender;
     const rowCls = `ce-row ${item.isMe ? 'sent' : 'received'}${isFirst ? ' first' : ''}`;
     const senderHtml = !item.isMe && isFirst && item.sender
-      ? `<div class="ce-sender" style="color:${escapeAttr(item.color || '#888')}">${escapeHtml(item.sender)}</div>`
+      ? `<div class="ce-sender" dir="auto" style="color:${escapeAttr(item.color || '#888')}">${escapeHtml(item.sender)}</div>`
       : '';
-    const textHtml = item.text ? `<div class="ce-text">${renderText(item.text, theme)}</div>` : '';
+    const textHtml = item.text ? `<div class="ce-text${item.note ? ' ce-note' : ''}" dir="auto">${renderText(item.text, theme)}</div>` : '';
     const mediaHtml = (item.media && item.media.length) ? renderMediaCards(item.media, mediaPaths) : '';
     const shareHtml = item.shareLink || item.shareText ? renderShare(item.shareLink, item.shareText) : '';
     const reactionsHtml = (item.reactions && item.reactions.length) ? renderReactions(item.reactions) : '';
-    const timeHtml = item.time ? `<div class="ce-time">${escapeHtml(item.time)}</div>` : '';
+    const when = [item.edited && 'Edited', item.time].filter(Boolean).join(' · ');
+    const timeHtml = when ? `<div class="ce-time">${escapeHtml(when)}</div>` : '';
 
     out.push(
 `      <div class="${rowCls}">
@@ -374,6 +383,7 @@ a{color:${t.link};}
 .ce-sender{font-size:12.8px;font-weight:600;margin-bottom:3px;}
 .ce-text a{color:${t.textLink};text-decoration:underline;}
 .ce-text{white-space:normal;}
+.ce-note{font-style:italic;opacity:.75;}
 .ce-time{font-size:10.5px;color:${t.muted};opacity:0.7;text-align:right;margin-top:3px;}
 .ce-row.sent .ce-time{color:${t.sentMuted};opacity:1;}
 .ce-row.sent .ce-media-label,.ce-row.sent .ce-media-name{color:${t.sentMuted};}
@@ -423,6 +433,12 @@ a{color:${t.link};}
   .ce-row{max-width:88%;}
   body{padding:10px;}
 }
+@media print{
+  body{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .ce-bubble{box-shadow:none;}
+  .ce-row,.ce-system,.ce-media{break-inside:avoid;}
+  .ce-date{break-after:avoid;}
+}
 `;
 }
 
@@ -444,10 +460,8 @@ function escapeAttr(value) {
   return escapeHtml(value).replace(/`/g, '&#96;');
 }
 
-function triggerDownload(htmlString, filename) {
-  const blob = htmlString instanceof Blob
-    ? htmlString
-    : new Blob([htmlString], { type: 'text/html;charset=utf-8' });
+/** Saves a Blob through the browser's own download. */
+export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

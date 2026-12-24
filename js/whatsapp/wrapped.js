@@ -7,15 +7,15 @@
  * with html2canvas (loaded on first download, not at boot).
  * ============================================================================
  */
-import { $, escapeHtml } from "../shared/dom.js?v=1.10.1";
-import { pushOverlayState, popOverlayState } from "../shared/history.js?v=1.10.1";
-import { SITE_URL, state } from "./state.js?v=1.10.1";
-import { formatDateLabel } from "./format.js?v=1.10.1";
-import { getColor } from "./render.js?v=1.10.1";
-import { showToast } from "./ui.js?v=1.10.1";
-import { display, shownTitle } from "./anonymize.js?v=1.10.1";
+import { $, escapeHtml } from "../shared/dom.js?v=1.11.0";
+import { pushOverlayState, popOverlayState } from "../shared/history.js?v=1.11.0";
+import { SITE_URL, state } from "./state.js?v=1.11.0";
+import { formatDateLabel } from "./format.js?v=1.11.0";
+import { getColor } from "./render.js?v=1.11.0";
+import { showToast } from "./ui.js?v=1.11.0";
+import { display, shownTitle } from "./anonymize.js?v=1.11.0";
 
-const HTML2CANVAS_URL = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
+const HTML2CANVAS_URL = new URL("../vendor/html2canvas.js?v=1.11.0", import.meta.url).href;
 
 // ── Modal ───────────────────────────────────────────────────────────────────
 
@@ -89,7 +89,7 @@ export function populateWrappedGraphic() {
     const sortedEmojis = Object.entries(state.emojiStats).sort((a, b) => b[1] - a[1]).slice(0, 6);
     const emojisHtml = sortedEmojis.length === 0
         ? "<span style='color:#555; font-size:13px;'>No emojis found</span>"
-        : sortedEmojis.map((e) => `<div class="wg-emoji-cell"><span class="wg-emoji-char">${e[0]}</span><span class="wg-emoji-count">${e[1].toLocaleString()}</span></div>`).join("");
+        : sortedEmojis.map((e) => `<div class="wg-emoji-cell"><span class="wg-emoji-char">${escapeHtml(e[0])}</span><span class="wg-emoji-count">${e[1].toLocaleString()}</span></div>`).join("");
 
     // Top senders split
     const sortedSenders = Object.entries(state.senderStats).sort((a, b) => b[1] - a[1]).slice(0, 4);
@@ -153,7 +153,7 @@ export function populateWrappedGraphic() {
 
 // ── PNG download ────────────────────────────────────────────────────────────
 
-/** Loads html2canvas from the CDN the first time it is needed. */
+/** Loads the bundled html2canvas the first time it is needed. */
 function loadHtml2Canvas() {
     if (typeof html2canvas !== "undefined") return Promise.resolve();
     showToast("Loading image generator...", "info");

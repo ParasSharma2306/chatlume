@@ -89,9 +89,12 @@ try {
     const firstRow = await page.eval(`(() => { const r = ${rowFor("message 2 with")}; return r && [...r.querySelectorAll(".ig-reaction")].map((p) => ({ text: p.innerText.replace(/\\s+/g, " ").trim(), label: p.getAttribute("aria-label") })); })()`);
     check("IG: ❤ and ❤️ collapse into one pill (one per person, latest wins)", firstRow?.length === 1 && firstRow[0].text === "❤️ 2" && firstRow[0].label === "❤️ 2 reactions: Bob Jones and Zoë Ångström", JSON.stringify(firstRow));
     check("IG: no bare ❤ pill anywhere", await page.eval(`![...document.querySelectorAll(".ig-reaction-emoji")].some((e) => e.textContent === "❤")`));
-    check("IG: pill row sits under the bubble, not inside it", await page.eval(`(() => { const r = ${rowFor("message 2 with")}; const row = r.querySelector(".ig-reactions"), bubble = r.querySelector(".bubble");
-        return !bubble.contains(row) && row.getBoundingClientRect().top >= bubble.getBoundingClientRect().bottom; })()`));
-    check("IG: pills never cover the timestamp", await page.eval(`[...document.querySelectorAll("#ig-message-list .msg-row.has-reactions")].every((r) => r.querySelector(".ig-reactions").getBoundingClientRect().top >= r.querySelector(".meta").getBoundingClientRect().bottom)`));
+    check("IG: pill row hangs off the bubble's bottom edge, outside it", await page.eval(`(() => { const r = ${rowFor("message 2 with")}; const row = r.querySelector(".ig-reactions"), bubble = r.querySelector(".bubble");
+        const overlap = bubble.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
+        return !bubble.contains(row) && overlap >= 0 && overlap <= 10; })()`));
+    check("IG: pills never cover the message text", await page.eval(`(() => { const rows = [...document.querySelectorAll("#ig-message-list .msg-row.has-reactions")].filter((r) => r.querySelector(".msg-text"));
+        const lastLine = (el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect().bottom; };
+        return rows.length > 0 && rows.every((r) => r.querySelector(".ig-reactions").getBoundingClientRect().top >= lastLine(r.querySelector(".msg-text")) - 1); })()`));
     check("IG: pills are buttons with dialog popups", await page.eval(`[...document.querySelectorAll(".ig-reaction")].every((b) => b.tagName === "BUTTON" && b.getAttribute("aria-haspopup") === "dialog" && b.getAttribute("aria-expanded") === "false")`));
     check("IG: pills are not selectable text", await page.eval(`getComputedStyle(document.querySelector(".ig-reaction")).userSelect === "none"`));
 

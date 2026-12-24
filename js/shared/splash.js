@@ -6,7 +6,7 @@
  * fades out, then removes itself from layout. Identical on both viewers.
  * ============================================================================
  */
-import { $, q } from "./dom.js?v=1.10.1";
+import { $, q } from "./dom.js?v=1.11.0";
 
 export function runSplashLoader() {
     const loader = $("loader");

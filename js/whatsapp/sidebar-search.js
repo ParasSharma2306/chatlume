@@ -1,9 +1,11 @@
 /** Pure filtering rule for the chat rows shown in the WhatsApp sidebar. */
+import { foldText } from "../shared/text.js?v=1.11.0";
+
 export function filterSidebarChatEntries(entries, query) {
-    const normalized = String(query || "").trim().toLowerCase();
+    const normalized = foldText(String(query || "").trim());
     return entries.map((entry) => ({
         ...entry,
-        visible: !normalized || `${entry.title || ""} ${entry.detail || ""}`.toLowerCase().includes(normalized)
+        visible: !normalized || foldText(`${entry.title || ""} ${entry.detail || ""}`).includes(normalized)
     }));
 }
 

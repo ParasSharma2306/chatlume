@@ -13,19 +13,20 @@
  * NFC/NFD spellings and case never keep a file from being found.
  * ============================================================================
  */
-import { attachmentLookupKey } from "../whatsapp-parser.js?v=1.10.1";
-import { baseName, detectMediaType, formatBytes, labelForMediaKind } from "../shared/media-types.js?v=1.10.1";
-import { createLazyMediaLoader } from "../shared/lazy-media.js?v=1.10.1";
-import { createMediaModal } from "../shared/media-modal.js?v=1.10.1";
+import { attachmentLookupKey } from "../whatsapp-parser.js?v=1.11.0";
+import { baseName, detectMediaType, formatBytes, labelForMediaKind } from "../shared/media-types.js?v=1.11.0";
+import { createLazyMediaLoader } from "../shared/lazy-media.js?v=1.11.0";
+import { createMediaModal } from "../shared/media-modal.js?v=1.11.0";
 import {
     clearMediaStore,
     downloadMediaItem,
     ensureMediaUrl as ensureUrl,
     releaseMediaUrlIfUnused
-} from "../shared/media-urls.js?v=1.10.1";
-import { state } from "./state.js?v=1.10.1";
-import { showToast } from "./ui.js?v=1.10.1";
-import { display } from "./anonymize.js?v=1.10.1";
+} from "../shared/media-urls.js?v=1.11.0";
+import { createVoicePlayer } from "../shared/voice-note.js?v=1.11.0";
+import { state } from "./state.js?v=1.11.0";
+import { showToast } from "./ui.js?v=1.11.0";
+import { display } from "./anonymize.js?v=1.11.0";
 
 /** An attachment's name as shown (and downloaded) — masked in Anonymize mode. */
 const shownMediaName = (media) => display.fileName(media.name);
@@ -33,12 +34,22 @@ const shownMediaName = (media) => display.fileName(media.name);
 /** Decodes an attachment (once) and returns its blob URL. */
 export const ensureMediaUrl = (media) => ensureUrl(state, media);
 
+export const voice = createVoicePlayer({
+    listId: "message-list",
+    state,
+    getMedia: (id) => state.mediaStore.get(id),
+    ensureUrl: ensureMediaUrl,
+    release: (media) => releaseMediaUrlIfUnused(state, media),
+    notify: showToast
+});
+
 export const lazyMedia = createLazyMediaLoader({
     rootId: "viewport",
     getMedia: (id) => state.mediaStore.get(id),
     ensureUrl: ensureMediaUrl,
     onDetached: (media) => releaseMediaUrlIfUnused(state, media),
-    nameFor: shownMediaName
+    nameFor: shownMediaName,
+    onVoiceNote: voice.hydrate
 });
 
 export const mediaModal = createMediaModal({
@@ -175,6 +186,7 @@ export async function downloadMedia(mediaId) {
 
 /** Forgets every attachment, closes the ZIP and the media viewer. */
 export function cleanupMediaStore() {
+    voice.reset();
     clearMediaStore(state);
     if (state.zipReader) {
         state.zipReader.close().catch(() => {});
